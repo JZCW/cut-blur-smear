@@ -6,32 +6,36 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Custom image editing view supporting zoom/pan display and three edit modes:
- * CROP – draggable crop handles overlay
- * BLUR – mosaic/pixelate brush applied directly to the bitmap
- * SMEAR – color paint brush applied directly to the bitmap
+ * Custom image editing view.
+ *
+ * EditMode.NONE   – zoom/pan only
+ * EditMode.CROP   – draggable 8-handle crop overlay; call applyCrop() to commit
+ * EditMode.MOSAIC – pixelate brush applied per stroke
+ * EditMode.BLUR   – gaussian-like blur brush (scale-down trick) applied per stroke
+ * EditMode.PAINT  – color paint brush applied per stroke
+ *
+ * Each drawing stroke (ACTION_DOWN) automatically pushes the pre-stroke bitmap to undoStack.
+ * Undo/Redo is fully supported.
  */
 class EditImageView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
     // ── Edit modes ────────────────────────────────────────────────────────────
-    enum class EditMode { NONE, CROP, BLUR, SMEAR }
+    enum class EditMode { NONE, CROP, MOSAIC, BLUR, PAINT }
 
-    // ── Public properties ─────────────────────────────────────────────────────
+    // ── Public state ──────────────────────────────────────────────────────────
     var editMode: EditMode = EditMode.NONE
         set(value) {
             field = value
@@ -39,19 +43,15 @@ class EditImageView @JvmOverloads constructor(
             invalidate()
         }
 
-    var blurBrushSize: Float = 60f   // radius in bitmap pixels
-    var smearBrushSize: Float = 30f  // radius in bitmap pixels
-    var smearColor: Int = Color.BLACK
+    var brushSize: Float = 60f       // radius in bitmap pixels (shared by MOSAIC, BLUR, PAINT)
+    var paintColor: Int = Color.BLACK
 
     // ── Internal state ────────────────────────────────────────────────────────
     private var workingBitmap: Bitmap? = null
     private val undoStack = ArrayDeque<Bitmap>()
-    private val maxUndoDepth = 15
+    private val redoStack = ArrayDeque<Bitmap>()
+    private val maxStackDepth = 20
 
-    /** Bitmap saved when a blur/smear session begins, used for Cancel. */
-    private var sessionSnapshot: Bitmap? = null
-
-    // Matrix mapping bitmap coords → screen coords
     private val imageMatrix = Matrix()
     private val imageMatrixInverse = Matrix()
 
@@ -62,25 +62,22 @@ class EditImageView @JvmOverloads constructor(
     private val minCropSizePx = 50f
 
     // ── Gesture tracking ──────────────────────────────────────────────────────
-    private var gestureActive = false
+    private var strokeActive = false   // true between ACTION_DOWN and ACTION_UP
     private var lastBitmapX = 0f
     private var lastBitmapY = 0f
 
-    // Brush cursor position in screen coords (BLUR mode)
+    // Brush cursor in screen coords (for MOSAIC / BLUR)
     private var brushScreenX = -1f
     private var brushScreenY = -1f
 
-    // Pan tracking
     private var lastPanX = 0f
     private var lastPanY = 0f
 
     private val scaleDetector = ScaleGestureDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                imageMatrix.postScale(
-                    detector.scaleFactor, detector.scaleFactor,
-                    detector.focusX, detector.focusY
-                )
+                imageMatrix.postScale(detector.scaleFactor, detector.scaleFactor,
+                    detector.focusX, detector.focusY)
                 imageMatrix.invert(imageMatrixInverse)
                 invalidate()
                 return true
@@ -88,28 +85,15 @@ class EditImageView @JvmOverloads constructor(
         })
 
     // ── Paints ────────────────────────────────────────────────────────────────
-    private val cropOverlayPaint = Paint().apply {
-        color = 0x99000000.toInt(); style = Paint.Style.FILL
-    }
-    private val cropBorderPaint = Paint().apply {
-        color = Color.WHITE; style = Paint.Style.STROKE
-        strokeWidth = 1.5f * resources.displayMetrics.density; isAntiAlias = true
-    }
-    private val cropGridPaint = Paint().apply {
-        color = 0xAAFFFFFF.toInt(); style = Paint.Style.STROKE
-        strokeWidth = 0.7f * resources.displayMetrics.density; isAntiAlias = true
-    }
-    private val cropHandlePaint = Paint().apply {
-        color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true
-    }
-    private val blurCursorFillPaint = Paint().apply {
-        color = 0x33FFFFFF; style = Paint.Style.FILL; isAntiAlias = true
-    }
-    private val blurCursorStrokePaint = Paint().apply {
-        color = Color.WHITE; style = Paint.Style.STROKE
-        strokeWidth = 1.5f * resources.displayMetrics.density; isAntiAlias = true
-    }
-    private val smearPaint = Paint().apply {
+    private val dim = resources.displayMetrics.density
+
+    private val cropOverlayPaint = Paint().apply { color = 0x99000000.toInt(); style = Paint.Style.FILL }
+    private val cropBorderPaint  = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
+    private val cropGridPaint    = Paint().apply { color = 0xAAFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 0.7f * dim; isAntiAlias = true }
+    private val cropHandlePaint  = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
+    private val brushCursorFill  = Paint().apply { color = 0x33FFFFFF; style = Paint.Style.FILL; isAntiAlias = true }
+    private val brushCursorStroke = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
+    private val paintBrush = Paint().apply {
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; isAntiAlias = true
     }
@@ -118,14 +102,13 @@ class EditImageView @JvmOverloads constructor(
 
     fun setBitmap(bitmap: Bitmap) {
         workingBitmap = bitmap.copy(Bitmap.Config.ARGB_8888, true)
-        undoStack.clear()
-        sessionSnapshot = null
+        undoStack.clear(); redoStack.clear()
         post { initMatrix(); invalidate() }
     }
 
     fun getBitmap(): Bitmap? = workingBitmap
 
-    /** Commit crop region and replace working bitmap. */
+    /** Apply current crop rect and replace working bitmap. Pushes undo entry. */
     fun applyCrop() {
         val bmp = workingBitmap ?: return
         val l = cropRect.left.toInt().coerceIn(0, bmp.width - 1)
@@ -138,28 +121,26 @@ class EditImageView @JvmOverloads constructor(
         post { initMatrix(); invalidate() }
     }
 
-    /** Discard current tool session (restore session snapshot for blur/smear). */
-    fun cancelTool() {
-        sessionSnapshot?.let { snap ->
-            workingBitmap = snap.copy(snap.config ?: Bitmap.Config.ARGB_8888, true)
-            // Remove the undo entry pushed at session start
-            if (undoStack.isNotEmpty()) undoStack.removeLast()
-        }
-        sessionSnapshot = null
-        brushScreenX = -1f; brushScreenY = -1f
-        editMode = EditMode.NONE
-        invalidate()
-    }
-
     fun undo() {
+        val current = workingBitmap ?: return
         if (undoStack.isEmpty()) return
+        pushRedo(current)
         workingBitmap = undoStack.removeLast()
         post { initMatrix(); invalidate() }
     }
 
-    fun canUndo(): Boolean = undoStack.isNotEmpty()
+    fun redo() {
+        val current = workingBitmap ?: return
+        if (redoStack.isEmpty()) return
+        undoStack.addLast(current.copy(current.config ?: Bitmap.Config.ARGB_8888, true))
+        workingBitmap = redoStack.removeLast()
+        post { initMatrix(); invalidate() }
+    }
 
-    // ── Initialisation ────────────────────────────────────────────────────────
+    fun canUndo(): Boolean = undoStack.isNotEmpty()
+    fun canRedo(): Boolean = redoStack.isNotEmpty()
+
+    // ── Init helpers ──────────────────────────────────────────────────────────
 
     private fun initMatrix() {
         val bmp = workingBitmap ?: return
@@ -176,12 +157,10 @@ class EditImageView @JvmOverloads constructor(
         val bmp = workingBitmap ?: return
         when (editMode) {
             EditMode.CROP -> cropRect.set(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
-            EditMode.BLUR, EditMode.SMEAR -> {
-                gestureActive = false
-                sessionSnapshot = bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, true)
-                pushUndo(bmp)   // undo will restore pre-session state
+            else -> {
+                strokeActive = false
+                brushScreenX = -1f; brushScreenY = -1f
             }
-            EditMode.NONE -> {}
         }
     }
 
@@ -197,65 +176,50 @@ class EditImageView @JvmOverloads constructor(
         val bmp = workingBitmap ?: return
         canvas.drawBitmap(bmp, imageMatrix, null)
         when (editMode) {
-            EditMode.CROP -> drawCropOverlay(canvas)
-            EditMode.BLUR -> drawBlurCursor(canvas)
+            EditMode.CROP          -> drawCropOverlay(canvas)
+            EditMode.MOSAIC, EditMode.BLUR -> drawBrushCursor(canvas)
             else -> {}
         }
     }
 
     private fun drawCropOverlay(canvas: Canvas) {
-        val screen = RectF()
-        bitmapRectToScreen(cropRect, screen)
+        val s = RectF(); bitmapRectToScreen(cropRect, s)
         val vw = width.toFloat(); val vh = height.toFloat()
-
-        // Dimmed outside areas
-        canvas.drawRect(0f, 0f, vw, screen.top, cropOverlayPaint)
-        canvas.drawRect(0f, screen.bottom, vw, vh, cropOverlayPaint)
-        canvas.drawRect(0f, screen.top, screen.left, screen.bottom, cropOverlayPaint)
-        canvas.drawRect(screen.right, screen.top, vw, screen.bottom, cropOverlayPaint)
-
-        // Border
-        canvas.drawRect(screen, cropBorderPaint)
-
-        // Rule-of-thirds grid
-        val tw = screen.width() / 3f; val th = screen.height() / 3f
+        canvas.drawRect(0f, 0f, vw, s.top, cropOverlayPaint)
+        canvas.drawRect(0f, s.bottom, vw, vh, cropOverlayPaint)
+        canvas.drawRect(0f, s.top, s.left, s.bottom, cropOverlayPaint)
+        canvas.drawRect(s.right, s.top, vw, s.bottom, cropOverlayPaint)
+        canvas.drawRect(s, cropBorderPaint)
+        val tw = s.width() / 3f; val th = s.height() / 3f
         for (i in 1..2) {
-            canvas.drawLine(screen.left + tw * i, screen.top, screen.left + tw * i, screen.bottom, cropGridPaint)
-            canvas.drawLine(screen.left, screen.top + th * i, screen.right, screen.top + th * i, cropGridPaint)
+            canvas.drawLine(s.left + tw * i, s.top, s.left + tw * i, s.bottom, cropGridPaint)
+            canvas.drawLine(s.left, s.top + th * i, s.right, s.top + th * i, cropGridPaint)
         }
-
-        // Corner and edge handles
         val hr = handleTouchRadius * 0.45f
-        val cx = (screen.left + screen.right) / 2f
-        val cy = (screen.top + screen.bottom) / 2f
-        for ((hx, hy) in listOf(
-            screen.left to screen.top, screen.right to screen.top,
-            screen.left to screen.bottom, screen.right to screen.bottom,
-            cx to screen.top, cx to screen.bottom,
-            screen.left to cy, screen.right to cy
-        )) {
-            canvas.drawCircle(hx, hy, hr, cropHandlePaint)
-        }
+        val cx = (s.left + s.right) / 2f; val cy = (s.top + s.bottom) / 2f
+        listOf(s.left to s.top, s.right to s.top, s.left to s.bottom, s.right to s.bottom,
+               cx to s.top, cx to s.bottom, s.left to cy, s.right to cy
+        ).forEach { (hx, hy) -> canvas.drawCircle(hx, hy, hr, cropHandlePaint) }
     }
 
-    private fun drawBlurCursor(canvas: Canvas) {
+    private fun drawBrushCursor(canvas: Canvas) {
         if (brushScreenX < 0f) return
-        val r = blurBrushSize * currentScale()
-        canvas.drawCircle(brushScreenX, brushScreenY, r, blurCursorFillPaint)
-        canvas.drawCircle(brushScreenX, brushScreenY, r, blurCursorStrokePaint)
+        val r = brushSize * currentScale()
+        canvas.drawCircle(brushScreenX, brushScreenY, r, brushCursorFill)
+        canvas.drawCircle(brushScreenX, brushScreenY, r, brushCursorStroke)
     }
 
-    // ── Touch handling ────────────────────────────────────────────────────────
+    // ── Touch ─────────────────────────────────────────────────────────────────
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(event)
-        if (event.pointerCount >= 2) return true  // let scale detector handle
-
+        if (event.pointerCount >= 2) return true
         when (editMode) {
-            EditMode.NONE -> handlePan(event)
-            EditMode.CROP -> handleCrop(event)
-            EditMode.BLUR -> handleBlur(event)
-            EditMode.SMEAR -> handleSmear(event)
+            EditMode.NONE  -> handlePan(event)
+            EditMode.CROP  -> handleCrop(event)
+            EditMode.MOSAIC -> handleBrush(event, applyFn = ::applyMosaicAt, interpolateFn = ::interpolateMosaic)
+            EditMode.BLUR  -> handleBrush(event, applyFn = ::applyGaussianBlurAt, interpolateFn = ::interpolateBlur)
+            EditMode.PAINT -> handlePaint(event)
         }
         return true
     }
@@ -289,66 +253,66 @@ class EditImageView @JvmOverloads constructor(
         }
     }
 
-    private fun handleBlur(event: MotionEvent) {
+    /** Generic brush handler for MOSAIC and BLUR tools. */
+    private fun handleBrush(
+        event: MotionEvent,
+        applyFn: (Float, Float) -> Unit,
+        interpolateFn: (Float, Float, Float, Float) -> Unit
+    ) {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                gestureActive = true
+                strokeActive = true
+                pushUndo(workingBitmap!!)
                 brushScreenX = event.x; brushScreenY = event.y
-                applyPixelateAt(event.x, event.y)
+                lastPanX = event.x; lastPanY = event.y
+                applyFn(event.x, event.y)
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
-                if (gestureActive) {
+                if (strokeActive) {
                     brushScreenX = event.x; brushScreenY = event.y
-                    // Interpolate along the stroke for smooth coverage
-                    val bp = screenToBitmap(event.x, event.y)
-                    val prev = screenToBitmap(lastPanX, lastPanY)
-                    interpolateBlur(prev.x, prev.y, bp.x, bp.y)
+                    val prevBp = screenToBitmap(lastPanX, lastPanY)
+                    val currBp = screenToBitmap(event.x, event.y)
+                    interpolateFn(prevBp.x, prevBp.y, currBp.x, currBp.y)
                     lastPanX = event.x; lastPanY = event.y
                     invalidate()
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                gestureActive = false
-                brushScreenX = -1f; brushScreenY = -1f
-                invalidate()
+                strokeActive = false; brushScreenX = -1f; brushScreenY = -1f; invalidate()
             }
-        }
-        if (event.action == MotionEvent.ACTION_DOWN) {
-            lastPanX = event.x; lastPanY = event.y
         }
     }
 
-    private fun handleSmear(event: MotionEvent) {
+    private fun handlePaint(event: MotionEvent) {
         val bmp = workingBitmap ?: return
         val bp = screenToBitmap(event.x, event.y)
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                gestureActive = true
+                strokeActive = true
+                pushUndo(bmp)
                 lastBitmapX = bp.x; lastBitmapY = bp.y
-                val c = Canvas(bmp)
-                smearPaint.color = smearColor
-                smearPaint.strokeWidth = smearBrushSize * 2f
-                smearPaint.style = Paint.Style.FILL_AND_STROKE
-                c.drawCircle(bp.x, bp.y, smearBrushSize, smearPaint)
+                paintBrush.color = paintColor
+                paintBrush.strokeWidth = brushSize * 2f
+                paintBrush.style = Paint.Style.FILL_AND_STROKE
+                Canvas(bmp).drawCircle(bp.x, bp.y, brushSize, paintBrush)
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
-                if (gestureActive) {
-                    val c = Canvas(bmp)
-                    smearPaint.color = smearColor
-                    smearPaint.strokeWidth = smearBrushSize * 2f
-                    smearPaint.style = Paint.Style.STROKE
-                    c.drawLine(lastBitmapX, lastBitmapY, bp.x, bp.y, smearPaint)
+                if (strokeActive) {
+                    paintBrush.color = paintColor
+                    paintBrush.strokeWidth = brushSize * 2f
+                    paintBrush.style = Paint.Style.STROKE
+                    Canvas(bmp).drawLine(lastBitmapX, lastBitmapY, bp.x, bp.y, paintBrush)
                     lastBitmapX = bp.x; lastBitmapY = bp.y
                     invalidate()
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> gestureActive = false
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> strokeActive = false
         }
     }
 
-    // ── Crop handle detection and dragging ────────────────────────────────────
+    // ── Crop helpers ──────────────────────────────────────────────────────────
 
     private enum class CropHandle {
         NONE, MOVE,
@@ -361,16 +325,15 @@ class EditImageView @JvmOverloads constructor(
         val s = RectF(); bitmapRectToScreen(cropRect, s)
         val r = handleTouchRadius
         val cx = (s.left + s.right) / 2f; val cy = (s.top + s.bottom) / 2f
-
-        if (dist(sx, sy, s.left, s.top) < r)    return CropHandle.TOP_LEFT
-        if (dist(sx, sy, s.right, s.top) < r)   return CropHandle.TOP_RIGHT
-        if (dist(sx, sy, s.left, s.bottom) < r) return CropHandle.BOTTOM_LEFT
+        if (dist(sx, sy, s.left,  s.top)    < r) return CropHandle.TOP_LEFT
+        if (dist(sx, sy, s.right, s.top)    < r) return CropHandle.TOP_RIGHT
+        if (dist(sx, sy, s.left,  s.bottom) < r) return CropHandle.BOTTOM_LEFT
         if (dist(sx, sy, s.right, s.bottom) < r) return CropHandle.BOTTOM_RIGHT
-        if (dist(sx, sy, cx, s.top) < r)        return CropHandle.TOP
-        if (dist(sx, sy, cx, s.bottom) < r)     return CropHandle.BOTTOM
-        if (dist(sx, sy, s.left, cy) < r)       return CropHandle.LEFT
-        if (dist(sx, sy, s.right, cy) < r)      return CropHandle.RIGHT
-        if (s.contains(sx, sy))                  return CropHandle.MOVE
+        if (dist(sx, sy, cx,      s.top)    < r) return CropHandle.TOP
+        if (dist(sx, sy, cx,      s.bottom) < r) return CropHandle.BOTTOM
+        if (dist(sx, sy, s.left,  cy)       < r) return CropHandle.LEFT
+        if (dist(sx, sy, s.right, cy)       < r) return CropHandle.RIGHT
+        if (s.contains(sx, sy))                   return CropHandle.MOVE
         return CropHandle.NONE
     }
 
@@ -379,25 +342,13 @@ class EditImageView @JvmOverloads constructor(
         val bw = bmp.width.toFloat(); val bh = bmp.height.toFloat()
         val min = minCropSizePx
         when (handle) {
-            CropHandle.TOP_LEFT -> {
-                cropRect.left = (cropRect.left + dx).coerceIn(0f, cropRect.right - min)
-                cropRect.top  = (cropRect.top  + dy).coerceIn(0f, cropRect.bottom - min)
-            }
-            CropHandle.TOP_RIGHT -> {
-                cropRect.right = (cropRect.right + dx).coerceIn(cropRect.left + min, bw)
-                cropRect.top   = (cropRect.top   + dy).coerceIn(0f, cropRect.bottom - min)
-            }
-            CropHandle.BOTTOM_LEFT -> {
-                cropRect.left   = (cropRect.left   + dx).coerceIn(0f, cropRect.right - min)
-                cropRect.bottom = (cropRect.bottom + dy).coerceIn(cropRect.top + min, bh)
-            }
-            CropHandle.BOTTOM_RIGHT -> {
-                cropRect.right  = (cropRect.right  + dx).coerceIn(cropRect.left + min, bw)
-                cropRect.bottom = (cropRect.bottom + dy).coerceIn(cropRect.top + min, bh)
-            }
+            CropHandle.TOP_LEFT     -> { cropRect.left  = (cropRect.left  + dx).coerceIn(0f, cropRect.right  - min); cropRect.top    = (cropRect.top    + dy).coerceIn(0f, cropRect.bottom - min) }
+            CropHandle.TOP_RIGHT    -> { cropRect.right = (cropRect.right + dx).coerceIn(cropRect.left + min, bw);   cropRect.top    = (cropRect.top    + dy).coerceIn(0f, cropRect.bottom - min) }
+            CropHandle.BOTTOM_LEFT  -> { cropRect.left  = (cropRect.left  + dx).coerceIn(0f, cropRect.right  - min); cropRect.bottom = (cropRect.bottom + dy).coerceIn(cropRect.top + min, bh) }
+            CropHandle.BOTTOM_RIGHT -> { cropRect.right = (cropRect.right + dx).coerceIn(cropRect.left + min, bw);   cropRect.bottom = (cropRect.bottom + dy).coerceIn(cropRect.top + min, bh) }
             CropHandle.TOP    -> cropRect.top    = (cropRect.top    + dy).coerceIn(0f, cropRect.bottom - min)
             CropHandle.BOTTOM -> cropRect.bottom = (cropRect.bottom + dy).coerceIn(cropRect.top + min, bh)
-            CropHandle.LEFT   -> cropRect.left   = (cropRect.left   + dx).coerceIn(0f, cropRect.right - min)
+            CropHandle.LEFT   -> cropRect.left   = (cropRect.left   + dx).coerceIn(0f, cropRect.right  - min)
             CropHandle.RIGHT  -> cropRect.right  = (cropRect.right  + dx).coerceIn(cropRect.left + min, bw)
             CropHandle.MOVE   -> {
                 val nl = (cropRect.left + dx).coerceIn(0f, bw - cropRect.width())
@@ -408,37 +359,33 @@ class EditImageView @JvmOverloads constructor(
         }
     }
 
-    // ── Blur / Pixelate ───────────────────────────────────────────────────────
+    // ── Mosaic / Pixelate ─────────────────────────────────────────────────────
 
-    private fun applyPixelateAt(screenX: Float, screenY: Float) {
+    private fun applyMosaicAt(screenX: Float, screenY: Float) {
         val bmp = workingBitmap ?: return
         val bp = screenToBitmap(screenX, screenY)
-        val r = blurBrushSize.toInt()
+        val r = brushSize.toInt()
         val x = (bp.x - r).toInt().coerceIn(0, bmp.width)
         val y = (bp.y - r).toInt().coerceIn(0, bmp.height)
         val w = ((bp.x + r).toInt().coerceIn(0, bmp.width)) - x
         val h = ((bp.y + r).toInt().coerceIn(0, bmp.height)) - y
-        if (w <= 0 || h <= 0) return
-        val blockSize = max(4, (blurBrushSize / 6f).toInt())
-        pixelateRegion(bmp, x, y, w, h, blockSize)
+        if (w > 0 && h > 0) pixelateRegion(bmp, x, y, w, h, max(4, (brushSize / 6f).toInt()))
     }
 
-    private fun interpolateBlur(x0: Float, y0: Float, x1: Float, y1: Float) {
+    private fun interpolateMosaic(x0: Float, y0: Float, x1: Float, y1: Float) {
         val bmp = workingBitmap ?: return
-        val dist = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
-        val step = blurBrushSize * 0.5f   // step by half-brush each time
-        if (dist <= step) { applyPixelateAt(brushScreenX, brushScreenY); return }
-        val steps = (dist / step).toInt()
+        val dist = dist(x0, y0, x1, y1)
+        val step = brushSize * 0.5f
+        val steps = maxOf(1, (dist / step).toInt())
         for (i in 1..steps) {
             val t = i.toFloat() / steps
-            val bx = x0 + (x1 - x0) * t
-            val by = y0 + (y1 - y0) * t
-            val r = blurBrushSize.toInt()
+            val bx = x0 + (x1 - x0) * t; val by = y0 + (y1 - y0) * t
+            val r = brushSize.toInt()
             val lx = (bx - r).toInt().coerceIn(0, bmp.width)
             val ly = (by - r).toInt().coerceIn(0, bmp.height)
             val w = ((bx + r).toInt().coerceIn(0, bmp.width)) - lx
             val h = ((by + r).toInt().coerceIn(0, bmp.height)) - ly
-            if (w > 0 && h > 0) pixelateRegion(bmp, lx, ly, w, h, max(4, (blurBrushSize / 6f).toInt()))
+            if (w > 0 && h > 0) pixelateRegion(bmp, lx, ly, w, h, max(4, (brushSize / 6f).toInt()))
         }
     }
 
@@ -446,25 +393,63 @@ class EditImageView @JvmOverloads constructor(
         val pixels = IntArray(w * h)
         bmp.getPixels(pixels, 0, w, x, y, w, h)
         val bs = max(1, blockSize)
-        for (bx in 0 until w step bs) {
-            for (by in 0 until h step bs) {
-                val bw = min(bs, w - bx)
-                val bh = min(bs, h - by)
-                val color = pixels[by * w + bx]
-                for (px in bx until bx + bw)
-                    for (py in by until by + bh)
-                        pixels[py * w + px] = color
-            }
+        for (bx in 0 until w step bs) for (by in 0 until h step bs) {
+            val color = pixels[by * w + bx]
+            for (px in bx until minOf(bx + bs, w)) for (py in by until minOf(by + bs, h))
+                pixels[py * w + px] = color
         }
         bmp.setPixels(pixels, 0, w, x, y, w, h)
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
+    // ── Gaussian Blur (scale-down trick) ──────────────────────────────────────
+
+    private fun applyGaussianBlurAt(screenX: Float, screenY: Float) {
+        val bmp = workingBitmap ?: return
+        val bp = screenToBitmap(screenX, screenY)
+        gaussianBlurRegionAtBitmap(bmp, bp.x, bp.y)
+    }
+
+    private fun interpolateBlur(x0: Float, y0: Float, x1: Float, y1: Float) {
+        val bmp = workingBitmap ?: return
+        val d = dist(x0, y0, x1, y1)
+        val step = brushSize * 0.5f
+        val steps = maxOf(1, (d / step).toInt())
+        for (i in 1..steps) {
+            val t = i.toFloat() / steps
+            gaussianBlurRegionAtBitmap(bmp, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
+        }
+    }
+
+    private fun gaussianBlurRegionAtBitmap(bmp: Bitmap, cx: Float, cy: Float) {
+        val r = brushSize.toInt()
+        val x = (cx - r).toInt().coerceIn(0, bmp.width)
+        val y = (cy - r).toInt().coerceIn(0, bmp.height)
+        val w = ((cx + r).toInt().coerceIn(0, bmp.width)) - x
+        val h = ((cy + r).toInt().coerceIn(0, bmp.height)) - y
+        if (w < 4 || h < 4) return
+        val region = Bitmap.createBitmap(bmp, x, y, w, h)
+        val factor = 10
+        val sw = maxOf(1, w / factor); val sh = maxOf(1, h / factor)
+        val small   = Bitmap.createScaledBitmap(region, sw, sh, true)
+        val blurred = Bitmap.createScaledBitmap(small, w, h, true)
+        Canvas(bmp).drawBitmap(blurred, x.toFloat(), y.toFloat(), null)
+        small.recycle(); blurred.recycle(); region.recycle()
+    }
+
+    // ── Undo/Redo helpers ─────────────────────────────────────────────────────
 
     private fun pushUndo(bmp: Bitmap) {
-        if (undoStack.size >= maxUndoDepth) undoStack.removeFirst()
+        if (undoStack.size >= maxStackDepth) undoStack.removeFirst()
         undoStack.addLast(bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, true))
+        redoStack.clear()
     }
+
+    private fun pushRedo(bmp: Bitmap) {
+        if (redoStack.size >= maxStackDepth) redoStack.removeFirst()
+        redoStack.addLast(bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, true))
+    }
+
+    // ── Coordinate helpers ────────────────────────────────────────────────────
 
     private fun bitmapRectToScreen(src: RectF, dst: RectF) {
         val pts = floatArrayOf(src.left, src.top, src.right, src.bottom)
@@ -479,9 +464,7 @@ class EditImageView @JvmOverloads constructor(
     }
 
     private fun currentScale(): Float {
-        val vals = FloatArray(9)
-        imageMatrix.getValues(vals)
-        return vals[Matrix.MSCALE_X]
+        val v = FloatArray(9); imageMatrix.getValues(v); return v[Matrix.MSCALE_X]
     }
 
     private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float {
