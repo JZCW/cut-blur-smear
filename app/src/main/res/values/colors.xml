@@ -7,4 +7,10 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- App UI colors -->
+    <color name="toolbar_bg">#FF1A1A1A</color>
+    <color name="edit_bg">#FF2B2B2B</color>
+    <color name="options_row_bg">#FF242424</color>
+    <color name="tool_selected_tint">#FF4CAF50</color>
+    <color name="tool_normal_tint">#FFBDBDBD</color>
 </resources>

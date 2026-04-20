@@ -1,3 +1,24 @@
 <resources>
-    <string name="app_name">CutBlurSmear</string>
+    <string name="app_name">图片编辑</string>
+    <string name="from_gallery">从相册选择</string>
+    <string name="from_camera">拍照</string>
+    <string name="white_canvas">白色画布</string>
+    <string name="edit">图片编辑</string>
+    <string name="save">保存</string>
+    <string name="share">分享</string>
+    <string name="crop">裁剪</string>
+    <string name="blur">模糊</string>
+    <string name="smear">涂抹</string>
+    <string name="undo">撤销</string>
+    <string name="apply">应用</string>
+    <string name="cancel">取消</string>
+    <string name="canvas_size">选择画布大小</string>
+    <string name="canvas_a4_landscape">A4 横向 (1754×1240)</string>
+    <string name="canvas_hd">高清 (1920×1080)</string>
+    <string name="canvas_square">正方形 (1080×1080)</string>
+    <string name="saved">已保存到相册</string>
+    <string name="permission_required">需要相机权限</string>
+    <string name="brush_small">小</string>
+    <string name="brush_medium">中</string>
+    <string name="brush_large">大</string>
 </resources>
