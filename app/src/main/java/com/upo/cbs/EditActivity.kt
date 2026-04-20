@@ -7,26 +7,36 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.provider.MediaStore
 import android.view.View
 import android.widget.SeekBar
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.core.view.isVisible
 import com.upo.cbs.databinding.ActivityEditBinding
 import com.upo.cbs.view.EditImageView
 import java.io.File
+import java.io.FileOutputStream
 
 class EditActivity : AppCompatActivity() {
 
     companion object {
-        const val EXTRA_IMAGE_URI    = "extra_image_uri"
-        const val EXTRA_CANVAS_WIDTH  = "extra_canvas_width"
-        const val EXTRA_CANVAS_HEIGHT = "extra_canvas_height"
+        const val EXTRA_IMAGE_URI = "image_uri"
+        const val EXTRA_BITMAP_WIDTH  = "bitmap_width"
+        const val EXTRA_BITMAP_HEIGHT = "bitmap_height"
+        private val PALETTE = listOf(
+            Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
+            0xFFFF9800.toInt(), 0xFFE91E63.toInt(), 0xFF9C27B0.toInt(),
+            0xFF00BCD4.toInt(), Color.YELLOW
+        )
     }
 
     private lateinit var binding: ActivityEditBinding
+
+    // Which toolbar button is currently "active" (for tinting)
+    private enum class ToolbarActive { NONE, STYLE, TOOL, CROP }
+    private var toolbarActive = ToolbarActive.NONE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,193 +44,226 @@ class EditActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         loadImage()
+        buildColorSwatches()
         setupToolbar()
-        setupOptions()
+        setupSubPanels()
+        setupTitleBar()
     }
 
-    // ── Image loading ─────────────────────────────────────────────────────────
+    // ── Load image ────────────────────────────────────────────────────────────
 
     private fun loadImage() {
-        val uriString = intent.getStringExtra(EXTRA_IMAGE_URI)
-        val cw = intent.getIntExtra(EXTRA_CANVAS_WIDTH, 0)
-        val ch = intent.getIntExtra(EXTRA_CANVAS_HEIGHT, 0)
-
-        val bitmap: Bitmap? = when {
-            uriString != null -> decodeBitmap(Uri.parse(uriString))
-            cw > 0 -> Bitmap.createBitmap(cw, ch, Bitmap.Config.ARGB_8888).also {
-                it.eraseColor(Color.WHITE)
-            }
-            else -> null
+        // White canvas from extras
+        val w = intent.getIntExtra(EXTRA_BITMAP_WIDTH, 0)
+        val h = intent.getIntExtra(EXTRA_BITMAP_HEIGHT, 0)
+        if (w > 0 && h > 0) {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(Color.WHITE)
+            binding.editImageView.setBitmap(bmp)
+            return
         }
 
-        bitmap?.let { binding.editImageView.setBitmap(it) }
+        val uri = intent.getParcelableExtra<Uri>(EXTRA_IMAGE_URI) ?: return
+        try {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                val bmp = BitmapFactory.decodeStream(stream)
+                binding.editImageView.setBitmap(bmp)
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "无法加载图片", Toast.LENGTH_SHORT).show()
+            finish()
+        }
     }
 
-    private fun decodeBitmap(uri: Uri): Bitmap? = try {
-        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-    } catch (e: Exception) {
-        Toast.makeText(this, e.message, Toast.LENGTH_SHORT).show()
-        null
-    }
+    // ── Title bar ─────────────────────────────────────────────────────────────
 
-    // ── Toolbar state machine ─────────────────────────────────────────────────
-
-    private var activeTool: EditImageView.EditMode = EditImageView.EditMode.NONE
-
-    private fun setupToolbar() {
-        // Normal title bar
+    private fun setupTitleBar() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnSave.setOnClickListener { saveToGallery() }
         binding.btnShare.setOnClickListener { shareImage() }
-
-        // Tool-active title bar
-        binding.btnToolCancel.setOnClickListener { cancelTool() }
-        binding.btnToolApply.setOnClickListener { applyTool() }
-
-        // Tool buttons
-        binding.btnCrop.setOnClickListener  { activateTool(EditImageView.EditMode.CROP) }
-        binding.btnBlur.setOnClickListener  { activateTool(EditImageView.EditMode.BLUR) }
-        binding.btnSmear.setOnClickListener { activateTool(EditImageView.EditMode.SMEAR) }
-        binding.btnUndo.setOnClickListener  { binding.editImageView.undo(); refreshUndoState() }
     }
 
-    private fun activateTool(mode: EditImageView.EditMode) {
-        if (activeTool == mode) return   // already active – no-op
-        activeTool = mode
-        binding.editImageView.editMode = mode
+    // ── Toolbar (5 buttons) ───────────────────────────────────────────────────
 
-        // Swap title bars
-        binding.titleBarNormal.visibility = View.GONE
-        binding.titleBarTool.visibility   = View.VISIBLE
-        binding.tvToolName.text = when (mode) {
-            EditImageView.EditMode.CROP  -> getString(R.string.crop)
-            EditImageView.EditMode.BLUR  -> getString(R.string.blur)
-            EditImageView.EditMode.SMEAR -> getString(R.string.smear)
-            EditImageView.EditMode.NONE  -> ""
+    private fun setupToolbar() {
+        binding.tbStyle.setOnClickListener { togglePanel(ToolbarActive.STYLE) }
+        binding.tbTool.setOnClickListener  { togglePanel(ToolbarActive.TOOL)  }
+        binding.tbCrop.setOnClickListener  { togglePanel(ToolbarActive.CROP)  }
+        binding.tbUndo.setOnClickListener  { binding.editImageView.undo() }
+        binding.tbRedo.setOnClickListener  { binding.editImageView.redo() }
+    }
+
+    private fun togglePanel(tapped: ToolbarActive) {
+        if (toolbarActive == tapped) {
+            // Collapse
+            toolbarActive = ToolbarActive.NONE
+            hideAllPanels()
+            if (tapped == ToolbarActive.CROP) {
+                binding.editImageView.editMode = EditImageView.EditMode.NONE
+            }
+        } else {
+            toolbarActive = tapped
+            showPanel(tapped)
+            when (tapped) {
+                ToolbarActive.CROP  -> binding.editImageView.editMode = EditImageView.EditMode.CROP
+                ToolbarActive.STYLE, ToolbarActive.TOOL -> { /* panel drives mode */ }
+                ToolbarActive.NONE  -> {}
+            }
+        }
+        updateToolbarTints()
+    }
+
+    private fun showPanel(active: ToolbarActive) {
+        binding.panelStyle.isVisible = active == ToolbarActive.STYLE
+        binding.panelTool.isVisible  = active == ToolbarActive.TOOL
+        binding.panelCrop.isVisible  = active == ToolbarActive.CROP
+    }
+
+    private fun hideAllPanels() {
+        binding.panelStyle.visibility = View.GONE
+        binding.panelTool.visibility  = View.GONE
+        binding.panelCrop.visibility  = View.GONE
+    }
+
+    private fun updateToolbarTints() {
+        val activeAlpha  = 1f
+        val inactiveAlpha = 0.4f
+        binding.tbStyle.alpha = if (toolbarActive == ToolbarActive.STYLE) activeAlpha else inactiveAlpha
+        binding.tbTool.alpha  = if (toolbarActive == ToolbarActive.TOOL)  activeAlpha else inactiveAlpha
+        binding.tbCrop.alpha  = if (toolbarActive == ToolbarActive.CROP)  activeAlpha else inactiveAlpha
+        binding.tbUndo.alpha  = activeAlpha
+        binding.tbRedo.alpha  = activeAlpha
+        // Reset all to full when nothing is active
+        if (toolbarActive == ToolbarActive.NONE) {
+            binding.tbStyle.alpha = activeAlpha
+            binding.tbTool.alpha  = activeAlpha
+            binding.tbCrop.alpha  = activeAlpha
+        }
+    }
+
+    // ── Sub-panels ────────────────────────────────────────────────────────────
+
+    private fun setupSubPanels() {
+        // Tool panel: mode selection
+        binding.btnModePaint.setOnClickListener {
+            binding.editImageView.editMode = EditImageView.EditMode.PAINT
+            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
+        }
+        binding.btnModeMosaic.setOnClickListener {
+            binding.editImageView.editMode = EditImageView.EditMode.MOSAIC
+            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
+        }
+        binding.btnModeBlur.setOnClickListener {
+            binding.editImageView.editMode = EditImageView.EditMode.BLUR
+            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
 
-        // Options row visibility
-        binding.optionsRow.visibility       = if (mode != EditImageView.EditMode.CROP) View.VISIBLE else View.GONE
-        binding.colorPaletteRow.visibility  = if (mode == EditImageView.EditMode.SMEAR) View.VISIBLE else View.GONE
-        binding.brushSizeRow.visibility     = View.VISIBLE
-
-        // Highlight active tool icon
-        refreshToolHighlights()
-    }
-
-    private fun applyTool() {
-        when (activeTool) {
-            EditImageView.EditMode.CROP -> binding.editImageView.applyCrop()
-            else -> { /* blur/smear applied live; just commit the session */ }
+        // Crop panel: apply / cancel
+        binding.btnCropApply.setOnClickListener {
+            binding.editImageView.applyCrop()
+            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
-        exitTool()
-    }
-
-    private fun cancelTool() {
-        binding.editImageView.cancelTool()
-        exitTool()
-    }
-
-    private fun exitTool() {
-        activeTool = EditImageView.EditMode.NONE
-        binding.titleBarNormal.visibility = View.VISIBLE
-        binding.titleBarTool.visibility   = View.GONE
-        binding.optionsRow.visibility     = View.GONE
-        refreshToolHighlights()
-        refreshUndoState()
-    }
-
-    private fun refreshToolHighlights() {
-        mapOf(
-            binding.iconCrop  to EditImageView.EditMode.CROP,
-            binding.iconBlur  to EditImageView.EditMode.BLUR,
-            binding.iconSmear to EditImageView.EditMode.SMEAR
-        ).forEach { (icon, mode) ->
-            val tint = if (mode == activeTool) R.color.tool_selected_tint else R.color.tool_normal_tint
-            icon.setColorFilter(getColor(tint))
+        binding.btnCropCancel.setOnClickListener {
+            binding.editImageView.editMode = EditImageView.EditMode.NONE
+            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
-        val undoTint = if (binding.editImageView.canUndo()) R.color.tool_normal_tint else R.color.edit_bg
-        binding.iconUndo.setColorFilter(getColor(undoTint))
-    }
 
-    private fun refreshUndoState() {
-        val undoTint = if (binding.editImageView.canUndo()) R.color.tool_normal_tint else R.color.edit_bg
-        binding.iconUndo.setColorFilter(getColor(undoTint))
-    }
-
-    // ── Options row (brush size + color palette) ──────────────────────────────
-
-    private fun setupOptions() {
-        // Brush size SeekBar
+        // Style panel: brush size
         binding.seekBrushSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
-                val size = 20f + progress * 1.4f   // range ~20 – 160 px
-                if (activeTool == EditImageView.EditMode.BLUR) {
-                    binding.editImageView.blurBrushSize = size
-                } else {
-                    binding.editImageView.smearBrushSize = size * 0.3f
-                }
+            override fun onProgressChanged(sb: SeekBar, p: Int, user: Boolean) {
+                binding.editImageView.brushSize = 10f + p.toFloat() * 1.5f
             }
             override fun onStartTrackingTouch(sb: SeekBar) {}
             override fun onStopTrackingTouch(sb: SeekBar) {}
         })
-
-        // Color swatches
-        val colorMap = mapOf(
-            binding.colorBlack  to Color.BLACK,
-            binding.colorWhite  to Color.WHITE,
-            binding.colorRed    to Color.parseColor("#F44336"),
-            binding.colorOrange to Color.parseColor("#FF9800"),
-            binding.colorYellow to Color.parseColor("#FFEB3B"),
-            binding.colorGreen  to Color.parseColor("#4CAF50"),
-            binding.colorBlue   to Color.parseColor("#2196F3"),
-            binding.colorPurple to Color.parseColor("#9C27B0")
-        )
-        colorMap.forEach { (swatch, color) ->
-            swatch.setOnClickListener {
-                binding.editImageView.smearColor = color
-                highlightSelectedColor(swatch, colorMap.keys)
-            }
-        }
     }
 
-    private fun highlightSelectedColor(selected: View, all: Set<View>) {
-        all.forEach { swatch ->
-            swatch.scaleX = if (swatch === selected) 1.3f else 1.0f
-            swatch.scaleY = if (swatch === selected) 1.3f else 1.0f
+    // ── Color swatches ────────────────────────────────────────────────────────
+
+    private fun buildColorSwatches() {
+        val dp = resources.displayMetrics.density
+        val size = (36 * dp).toInt()
+        val margin = (6 * dp).toInt()
+        val strokeW = (2 * dp)
+
+        PALETTE.forEach { color ->
+            val v = View(this)
+            v.background = makeSwatchDrawable(color, (size / 2f), strokeW)
+            val lp = android.widget.LinearLayout.LayoutParams(size, size)
+            lp.setMargins(margin, margin, margin, margin)
+            v.layoutParams = lp
+            v.setOnClickListener {
+                binding.editImageView.paintColor = color
+                // visual: mark selected
+                binding.colorSwatchRow.children.forEach { it.alpha = 0.5f }
+                v.alpha = 1f
+            }
+            binding.colorSwatchRow.addView(v)
+        }
+        // Default to first child selected
+        binding.colorSwatchRow.getChildAt(0)?.alpha = 1f
+    }
+
+    private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float)
+        : android.graphics.drawable.Drawable {
+        return object : android.graphics.drawable.Drawable() {
+            val fp  = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = android.graphics.Paint.Style.FILL }
+            val sp  = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE; style = android.graphics.Paint.Style.STROKE; strokeWidth = strokeW }
+            override fun draw(c: android.graphics.Canvas) {
+                val cx = bounds.exactCenterX(); val cy = bounds.exactCenterY()
+                c.drawCircle(cx, cy, radius - strokeW, fp)
+                c.drawCircle(cx, cy, radius - strokeW, sp)
+            }
+            override fun setAlpha(a: Int) { fp.alpha = a; sp.alpha = a }
+            override fun setColorFilter(cf: android.graphics.ColorFilter?) { fp.colorFilter = cf }
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
         }
     }
 
     // ── Save / Share ──────────────────────────────────────────────────────────
 
     private fun saveToGallery() {
-        val bitmap = binding.editImageView.getBitmap() ?: return
-        val name = "CBS_${System.currentTimeMillis()}.jpg"
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, name)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.RELATIVE_PATH,
-                Environment.DIRECTORY_PICTURES + "/CutBlurSmear")
+        val bmp = binding.editImageView.getBitmap() ?: run {
+            Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+            return
         }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        uri?.let { dest ->
-            contentResolver.openOutputStream(dest)?.use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        try {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "edit_${System.currentTimeMillis()}.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/PhotoEdit")
             }
-            Toast.makeText(this, R.string.saved, Toast.LENGTH_SHORT).show()
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw Exception("insert returned null")
+            contentResolver.openOutputStream(uri)?.use { out ->
+                if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out))
+                    throw Exception("compress failed")
+            }
+            Toast.makeText(this, getString(R.string.saved), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun shareImage() {
-        val bitmap = binding.editImageView.getBitmap() ?: return
-        val file = File(cacheDir, "share_cbs.jpg")
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        val uri = FileProvider.getUriForFile(this, "${packageName}.provider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/jpeg"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val bmp = binding.editImageView.getBitmap() ?: return
+        try {
+            val file = File(cacheDir, "share_${System.currentTimeMillis()}.png")
+            FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val uri = FileProvider.getUriForFile(this, "${packageName}.provider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, null))
+        } catch (e: Exception) {
+            Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
         }
-        startActivity(Intent.createChooser(intent, getString(R.string.share)))
     }
 }
+
+// Extension for iterating LinearLayout children
+private val android.widget.LinearLayout.children: Sequence<View>
+    get() = sequence { for (i in 0 until childCount) yield(getChildAt(i)) }
