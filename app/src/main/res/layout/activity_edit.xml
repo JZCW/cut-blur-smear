@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/edit_bg">
+
+    <!-- ── Normal title bar (idle state) ── -->
+    <LinearLayout
+        android:id="@+id/titleBarNormal"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/toolbar_bg"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageButton
+            android:id="@+id/btnBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_arrow_back"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cancel" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/edit"
+            android:textColor="@color/white"
+            android:textSize="18sp"
+            android:gravity="center" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSave"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/save"
+            android:textColor="@color/white" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnShare"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/share"
+            android:textColor="@color/white" />
+    </LinearLayout>
+
+    <!-- ── Tool-active title bar ── -->
+    <LinearLayout
+        android:id="@+id/titleBarTool"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/toolbar_bg"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnToolCancel"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/cancel"
+            android:textColor="@color/white" />
+
+        <TextView
+            android:id="@+id/tvToolName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/white"
+            android:textSize="18sp"
+            android:gravity="center" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnToolApply"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/apply"
+            android:textColor="@color/tool_selected_tint" />
+    </LinearLayout>
+
+    <!-- ── Editing canvas ── -->
+    <com.upo.cbs.view.EditImageView
+        android:id="@+id/editImageView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- ── Options row (brush size / color palette, shown for blur/smear) ── -->
+    <LinearLayout
+        android:id="@+id/optionsRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/options_row_bg"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <!-- Color palette (only smear) -->
+        <LinearLayout
+            android:id="@+id/colorPaletteRow"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:visibility="gone">
+
+            <View android:id="@+id/colorBlack"  android:layout_width="32dp" android:layout_height="32dp" android:background="#000000" android:layout_margin="4dp" />
+            <View android:id="@+id/colorWhite"  android:layout_width="32dp" android:layout_height="32dp" android:background="#FFFFFF" android:layout_margin="4dp" />
+            <View android:id="@+id/colorRed"    android:layout_width="32dp" android:layout_height="32dp" android:background="#F44336" android:layout_margin="4dp" />
+            <View android:id="@+id/colorOrange" android:layout_width="32dp" android:layout_height="32dp" android:background="#FF9800" android:layout_margin="4dp" />
+            <View android:id="@+id/colorYellow" android:layout_width="32dp" android:layout_height="32dp" android:background="#FFEB3B" android:layout_margin="4dp" />
+            <View android:id="@+id/colorGreen"  android:layout_width="32dp" android:layout_height="32dp" android:background="#4CAF50" android:layout_margin="4dp" />
+            <View android:id="@+id/colorBlue"   android:layout_width="32dp" android:layout_height="32dp" android:background="#2196F3" android:layout_margin="4dp" />
+            <View android:id="@+id/colorPurple" android:layout_width="32dp" android:layout_height="32dp" android:background="#9C27B0" android:layout_margin="4dp" />
+        </LinearLayout>
+
+        <!-- Brush size (blur and smear) -->
+        <LinearLayout
+            android:id="@+id/brushSizeRow"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/brush_small"
+                android:textColor="@color/tool_normal_tint"
+                android:textSize="13sp"
+                android:layout_marginEnd="8dp" />
+
+            <SeekBar
+                android:id="@+id/seekBrushSize"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="100"
+                android:progress="30"
+                android:progressTint="@color/tool_selected_tint"
+                android:thumbTint="@color/tool_selected_tint" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/brush_large"
+                android:textColor="@color/tool_normal_tint"
+                android:textSize="13sp"
+                android:layout_marginStart="8dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ── Main bottom toolbar ── -->
+    <LinearLayout
+        android:id="@+id/mainToolbar"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@color/toolbar_bg"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/btnCrop"  style="@style/ToolButton">
+            <ImageView android:id="@+id/iconCrop"  android:src="@drawable/ic_crop"  style="@style/ToolIcon" />
+            <TextView android:text="@string/crop"  style="@style/ToolLabel" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btnBlur"  style="@style/ToolButton">
+            <ImageView android:id="@+id/iconBlur"  android:src="@drawable/ic_blur"  style="@style/ToolIcon" />
+            <TextView android:text="@string/blur"  style="@style/ToolLabel" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btnSmear" style="@style/ToolButton">
+            <ImageView android:id="@+id/iconSmear" android:src="@drawable/ic_smear" style="@style/ToolIcon" />
+            <TextView android:text="@string/smear" style="@style/ToolLabel" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/btnUndo"  style="@style/ToolButton">
+            <ImageView android:id="@+id/iconUndo"  android:src="@drawable/ic_undo"  style="@style/ToolIcon" />
+            <TextView android:text="@string/undo"  style="@style/ToolLabel" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>
