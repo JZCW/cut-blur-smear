@@ -1,13 +1,14 @@
 package com.upo.cbs
 
+import android.Manifest
 import android.content.Intent
-import android.graphics.Bitmap
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.upo.cbs.databinding.ActivityMainBinding
 import java.io.File
@@ -29,53 +30,51 @@ class MainActivity : AppCompatActivity() {
         if (success) cameraImageUri?.let { openEditor(imageUri = it) }
     }
 
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted: Boolean ->
+        if (granted) doLaunchCamera()
+        else Toast.makeText(this, getString(R.string.permission_required), Toast.LENGTH_SHORT).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        binding.btnGallery.setOnClickListener {
-            galleryLauncher.launch("image/*")
-        }
+        binding.btnGallery.setOnClickListener { galleryLauncher.launch("image/*") }
+        binding.btnCamera.setOnClickListener  { launchCameraWithPermission() }
+        binding.btnCanvas.setOnClickListener  { openWhiteCanvas() }
+    }
 
-        binding.btnCamera.setOnClickListener {
-            launchCamera()
-        }
-
-        binding.btnCanvas.setOnClickListener {
-            showCanvasSizeDialog()
+    private fun launchCameraWithPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            doLaunchCamera()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
-    private fun launchCamera() {
-        val imageFile = File(cacheDir, "camera_capture.jpg")
+    private fun doLaunchCamera() {
+        val imageFile = File(cacheDir, "camera_capture_${System.currentTimeMillis()}.jpg")
         cameraImageUri = FileProvider.getUriForFile(this, "${packageName}.provider", imageFile)
         cameraLauncher.launch(cameraImageUri)
     }
 
-    private fun showCanvasSizeDialog() {
-        val labels = arrayOf(
-            getString(R.string.canvas_a4_landscape),
-            getString(R.string.canvas_hd),
-            getString(R.string.canvas_square)
-        )
-        val dimensions = listOf(1754 to 1240, 1920 to 1080, 1080 to 1080)
-
-        AlertDialog.Builder(this)
-            .setTitle(R.string.canvas_size)
-            .setItems(labels) { _, which ->
-                val (w, h) = dimensions[which]
-                openEditor(canvasWidth = w, canvasHeight = h)
-            }
-            .show()
+    /** White canvas at device screen resolution. */
+    private fun openWhiteCanvas() {
+        val dm = resources.displayMetrics
+        openEditor(canvasWidth = dm.widthPixels, canvasHeight = dm.heightPixels)
     }
 
     private fun openEditor(imageUri: Uri? = null, canvasWidth: Int = 0, canvasHeight: Int = 0) {
         val intent = Intent(this, EditActivity::class.java).apply {
-            imageUri?.let { putExtra(EditActivity.EXTRA_IMAGE_URI, it.toString()) }
+            imageUri?.let { putExtra(EditActivity.EXTRA_IMAGE_URI, it) }
             if (canvasWidth > 0) {
-                putExtra(EditActivity.EXTRA_CANVAS_WIDTH, canvasWidth)
-                putExtra(EditActivity.EXTRA_CANVAS_HEIGHT, canvasHeight)
+                putExtra(EditActivity.EXTRA_BITMAP_WIDTH,  canvasWidth)
+                putExtra(EditActivity.EXTRA_BITMAP_HEIGHT, canvasHeight)
             }
         }
         startActivity(intent)
