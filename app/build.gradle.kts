@@ -1,9 +1,34 @@
 import java.util.Properties
 import java.io.FileInputStream
+import java.io.FileOutputStream
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+}
+
+// 版本号管理
+val versionPropsFile = rootProject.file("version.properties")
+// 在配置阶段读取当前版本（用于 android.defaultConfig）
+val versionCodeFromFile: Int = Properties().apply {
+  FileInputStream(versionPropsFile).use { load(it) }
+}.getProperty("VERSION_CODE").toInt()
+
+tasks.register("incrementVersionCode") {
+  doLast {
+    val props = Properties().apply {
+      FileInputStream(versionPropsFile).use { load(it) }
+    }
+    val newCode = props.getProperty("VERSION_CODE").toInt() + 1
+    props.setProperty("VERSION_CODE", newCode.toString())
+    FileOutputStream(versionPropsFile).use { props.store(it, null) }
+    println("Bumped VERSION_CODE -> $newCode")
+  }
+}
+
+// 依赖 preBuild
+tasks.named("preBuild") {
+    dependsOn("incrementVersionCode")
 }
 
 // 配置签名
@@ -21,8 +46,8 @@ android {
         applicationId = "com.upo.cbs"
         minSdk = 34
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = versionCodeFromFile
+        versionName = "0.1.${versionCodeFromFile}"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
