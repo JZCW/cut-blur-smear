@@ -5,12 +5,19 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
@@ -38,6 +45,8 @@ class EditActivity : AppCompatActivity() {
     }
 
     private lateinit var binding: ActivityEditBinding
+    private var stylePopupWindow: PopupWindow? = null
+    private var customColor: Int? = null
 
     // Which toolbar button is currently "active" (for tinting)
     private enum class ToolbarActive { NONE, STYLE, TOOL, CROP }
@@ -51,10 +60,14 @@ class EditActivity : AppCompatActivity() {
         applySystemBarInsets()
 
         loadImage()
-        buildColorSwatches()
         setupToolbar()
         setupSubPanels()
         setupTitleBar()
+    }
+
+    override fun onDestroy() {
+        dismissStylePopup()
+        super.onDestroy()
     }
 
     private fun applySystemBarInsets() {
@@ -150,14 +163,29 @@ class EditActivity : AppCompatActivity() {
     // ── Toolbar (5 buttons) ───────────────────────────────────────────────────
 
     private fun setupToolbar() {
-        binding.tbStyle.setOnClickListener { togglePanel(ToolbarActive.STYLE) }
+        binding.tbStyle.setOnClickListener { toggleStylePopup() }
         binding.tbTool.setOnClickListener  { togglePanel(ToolbarActive.TOOL)  }
         binding.tbCrop.setOnClickListener  { togglePanel(ToolbarActive.CROP)  }
         binding.tbUndo.setOnClickListener  { binding.editImageView.undo() }
         binding.tbRedo.setOnClickListener  { binding.editImageView.redo() }
     }
 
+    private fun toggleStylePopup() {
+        if (stylePopupWindow?.isShowing == true) {
+            dismissStylePopup()
+            toolbarActive = ToolbarActive.NONE
+            updateToolbarTints()
+            return
+        }
+
+        hideAllPanels()
+        toolbarActive = ToolbarActive.STYLE
+        showStylePopup()
+        updateToolbarTints()
+    }
+
     private fun togglePanel(tapped: ToolbarActive) {
+        dismissStylePopup()
         if (toolbarActive == tapped) {
             // Collapse
             toolbarActive = ToolbarActive.NONE
@@ -178,13 +206,11 @@ class EditActivity : AppCompatActivity() {
     }
 
     private fun showPanel(active: ToolbarActive) {
-        binding.panelStyle.isVisible = active == ToolbarActive.STYLE
         binding.panelTool.isVisible  = active == ToolbarActive.TOOL
         binding.panelCrop.isVisible  = active == ToolbarActive.CROP
     }
 
     private fun hideAllPanels() {
-        binding.panelStyle.visibility = View.GONE
         binding.panelTool.visibility  = View.GONE
         binding.panelCrop.visibility  = View.GONE
     }
@@ -232,40 +258,182 @@ class EditActivity : AppCompatActivity() {
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
 
-        // Style panel: brush size
-        binding.seekBrushSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+    }
+
+    // ── Style popup ───────────────────────────────────────────────────────────
+
+    private fun showStylePopup() {
+        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_style_selector, null)
+        val colorRow = popupView.findViewById<LinearLayout>(R.id.colorSwatchRowPopup)
+        val seekBrushSize = popupView.findViewById<SeekBar>(R.id.seekBrushSizePopup)
+        val btnCustomColor = popupView.findViewById<TextView>(R.id.btnCustomColor)
+
+        seekBrushSize.progress = ((binding.editImageView.brushSize - 10f) / 1.5f)
+            .toInt()
+            .coerceIn(0, 100)
+        seekBrushSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar, p: Int, user: Boolean) {
                 binding.editImageView.brushSize = 10f + p.toFloat() * 1.5f
             }
             override fun onStartTrackingTouch(sb: SeekBar) {}
             override fun onStopTrackingTouch(sb: SeekBar) {}
         })
+
+        buildColorSwatches(colorRow)
+
+        btnCustomColor.setOnClickListener {
+            showCustomColorDialog { selected ->
+                customColor = selected
+                binding.editImageView.paintColor = selected
+                buildColorSwatches(colorRow)
+            }
+        }
+
+        val dm = resources.displayMetrics
+        val popupWidth = minOf((dm.widthPixels * 0.86f).toInt(), (360f * dm.density).toInt())
+
+        stylePopupWindow = PopupWindow(
+            popupView,
+            popupWidth,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            true
+        ).apply {
+            elevation = 12f
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setOnDismissListener {
+                stylePopupWindow = null
+                if (toolbarActive == ToolbarActive.STYLE) {
+                    toolbarActive = ToolbarActive.NONE
+                    updateToolbarTints()
+                }
+            }
+            showAtLocation(binding.root, Gravity.CENTER, 0, 0)
+        }
+    }
+
+    private fun dismissStylePopup() {
+        stylePopupWindow?.setOnDismissListener(null)
+        stylePopupWindow?.dismiss()
+        stylePopupWindow = null
     }
 
     // ── Color swatches ────────────────────────────────────────────────────────
 
-    private fun buildColorSwatches() {
+    private fun buildColorSwatches(container: LinearLayout) {
+        container.removeAllViews()
         val dp = resources.displayMetrics.density
         val size = (36 * dp).toInt()
         val margin = (6 * dp).toInt()
         val strokeW = (2 * dp)
+        val selectedColor = binding.editImageView.paintColor
+        val palette = buildList {
+            customColor?.let { add(it) }
+            addAll(PALETTE)
+        }.distinct()
 
-        PALETTE.forEach { color ->
+        palette.forEach { color ->
             val v = View(this)
             v.background = makeSwatchDrawable(color, (size / 2f), strokeW)
             val lp = android.widget.LinearLayout.LayoutParams(size, size)
             lp.setMargins(margin, margin, margin, margin)
             v.layoutParams = lp
+            v.alpha = if (color == selectedColor) 1f else 0.5f
             v.setOnClickListener {
                 binding.editImageView.paintColor = color
                 // visual: mark selected
-                binding.colorSwatchRow.children.forEach { it.alpha = 0.5f }
+                container.children.forEach { it.alpha = 0.5f }
                 v.alpha = 1f
             }
-            binding.colorSwatchRow.addView(v)
+            container.addView(v)
         }
-        // Default to first child selected
-        binding.colorSwatchRow.getChildAt(0)?.alpha = 1f
+    }
+
+    private fun showCustomColorDialog(onColorSelected: (Int) -> Unit) {
+        val initial = customColor ?: binding.editImageView.paintColor
+        var red = Color.red(initial)
+        var green = Color.green(initial)
+        var blue = Color.blue(initial)
+
+        val density = resources.displayMetrics.density
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (4 * density).toInt())
+        }
+
+        val preview = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (44 * density).toInt()
+            )
+            background = ColorDrawable(initial)
+        }
+        container.addView(preview)
+
+        val hexText = TextView(this).apply {
+            setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        container.addView(hexText)
+
+        fun addChannelRow(label: String, startValue: Int, onChanged: (Int) -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val tv = TextView(this).apply {
+                text = label
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                layoutParams = LinearLayout.LayoutParams((44 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+            val seek = SeekBar(this).apply {
+                max = 255
+                progress = startValue
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val valueView = TextView(this).apply {
+                text = startValue.toString()
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                gravity = Gravity.END
+                layoutParams = LinearLayout.LayoutParams((36 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+            seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
+                    valueView.text = progress.toString()
+                    onChanged(progress)
+                    val c = Color.rgb(red, green, blue)
+                    preview.background = ColorDrawable(c)
+                    hexText.text = String.format("#%06X", 0xFFFFFF and c)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {}
+            })
+            row.addView(tv)
+            row.addView(seek)
+            row.addView(valueView)
+            container.addView(row)
+        }
+
+        addChannelRow(getString(R.string.custom_color_red), red) { red = it }
+        addChannelRow(getString(R.string.custom_color_green), green) { green = it }
+        addChannelRow(getString(R.string.custom_color_blue), blue) { blue = it }
+
+        val startColor = Color.rgb(red, green, blue)
+        preview.background = ColorDrawable(startColor)
+        hexText.text = String.format("#%06X", 0xFFFFFF and startColor)
+
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.custom_color_title))
+            .setView(container)
+            .setNegativeButton(getString(R.string.cancel), null)
+            .setPositiveButton(getString(R.string.apply)) { _, _ ->
+                onColorSelected(Color.rgb(red, green, blue))
+            }
+            .show()
     }
 
     private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float)

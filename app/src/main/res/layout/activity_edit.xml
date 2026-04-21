@@ -66,7 +66,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
 
-    <!-- Sub-panel container (style / tool / crop confirm) -->
+    <!-- Sub-panel container (tool / crop confirm) -->
     <FrameLayout
         android:id="@+id/subPanelContainer"
         android:layout_width="0dp"
@@ -75,60 +75,6 @@
         app:layout_constraintBottom_toTopOf="@id/toolbar"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
-
-        <!-- Style sub-panel: color swatch row + brush-size slider -->
-        <LinearLayout
-            android:id="@+id/panelStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="8dp"
-            android:visibility="gone">
-
-            <!-- Color swatches -->
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:scrollbars="none">
-                <LinearLayout
-                    android:id="@+id/colorSwatchRow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:padding="4dp"/>
-            </HorizontalScrollView>
-
-            <!-- Brush size row -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:paddingTop="4dp">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/brush_small"
-                    android:textColor="#AAAAAA"
-                    android:textSize="12sp"
-                    android:paddingEnd="8dp"/>
-                <SeekBar
-                    android:id="@+id/seekBrushSize"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:max="100"
-                    android:progress="30"/>
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/brush_large"
-                    android:textColor="#AAAAAA"
-                    android:textSize="12sp"
-                    android:paddingStart="8dp"/>
-            </LinearLayout>
-        </LinearLayout>
 
         <!-- Tool sub-panel: 3 mode buttons (PAINT / MOSAIC / BLUR) -->
         <LinearLayout
