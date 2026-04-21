@@ -14,6 +14,11 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.constraintlayout.widget.ConstraintLayout
 import com.upo.cbs.databinding.ActivityEditBinding
 import com.upo.cbs.view.EditImageView
 import java.io.File
@@ -40,14 +45,73 @@ class EditActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityEditBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applySystemBarInsets()
 
         loadImage()
         buildColorSwatches()
         setupToolbar()
         setupSubPanels()
         setupTitleBar()
+    }
+
+    private fun applySystemBarInsets() {
+        val root = binding.root
+        val titleBar = binding.titleBar
+        val toolbar = binding.toolbar
+
+        val rootBaseLeft = root.paddingLeft
+        val rootBaseTop = root.paddingTop
+        val rootBaseRight = root.paddingRight
+        val rootBaseBottom = root.paddingBottom
+
+        val titleBaseHeight = titleBar.layoutParams.height
+        val titleBaseLeft = titleBar.paddingLeft
+        val titleBaseTop = titleBar.paddingTop
+        val titleBaseRight = titleBar.paddingRight
+        val titleBaseBottom = titleBar.paddingBottom
+
+        val toolbarBaseHeight = toolbar.layoutParams.height
+        val toolbarBaseLeft = toolbar.paddingLeft
+        val toolbarBaseTop = toolbar.paddingTop
+        val toolbarBaseRight = toolbar.paddingRight
+        val toolbarBaseBottom = toolbar.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+
+            root.setPadding(
+                rootBaseLeft + bars.left,
+                rootBaseTop,
+                rootBaseRight + bars.right,
+                rootBaseBottom
+            )
+
+            titleBar.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                height = titleBaseHeight + bars.top
+            }
+            titleBar.setPadding(
+                titleBaseLeft,
+                titleBaseTop + bars.top,
+                titleBaseRight,
+                titleBaseBottom
+            )
+
+            toolbar.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                height = toolbarBaseHeight + bars.bottom
+            }
+            toolbar.setPadding(
+                toolbarBaseLeft,
+                toolbarBaseTop,
+                toolbarBaseRight,
+                toolbarBaseBottom + bars.bottom
+            )
+
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     // ── Load image ────────────────────────────────────────────────────────────
