@@ -43,7 +43,7 @@ class EditImageView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     // ── Edit modes ────────────────────────────────────────────────────────────
-    enum class EditMode { NONE, CROP, MOSAIC, BLUR, PAINT, TEXT, LINE, ARROW, RECT, FILLED_RECT, CIRCLE, FILLED_CIRCLE }
+    enum class EditMode { MOVE, NONE, CROP, MOSAIC, BLUR, PAINT, TEXT, LINE, ARROW, RECT, FILLED_RECT, CIRCLE, FILLED_CIRCLE }
 
     // ── Public state ──────────────────────────────────────────────────────────
     var editMode: EditMode = EditMode.NONE
@@ -240,6 +240,9 @@ class EditImageView @JvmOverloads constructor(
     private fun initModeState() {
         val bmp = workingBitmap ?: return
         when (editMode) {
+            EditMode.MOVE -> {
+                strokeActive = false
+            }
             EditMode.CROP -> cropRect.set(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
             EditMode.MOSAIC, EditMode.BLUR -> {
                 strokeActive = false
@@ -335,9 +338,14 @@ class EditImageView @JvmOverloads constructor(
     // ── Touch ─────────────────────────────────────────────────────────────────
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        scaleDetector.onTouchEvent(event)
-        if (event.pointerCount >= 2) return true
+        // Only allow pinch-to-zoom and pan in MOVE mode
+        if (editMode == EditMode.MOVE || editMode == EditMode.NONE) {
+            scaleDetector.onTouchEvent(event)
+            if (event.pointerCount >= 2) return true
+        }
+        
         when (editMode) {
+            EditMode.MOVE  -> handlePan(event)
             EditMode.NONE  -> handlePan(event)
             EditMode.CROP  -> handleCrop(event)
             EditMode.MOSAIC, EditMode.BLUR -> handleEffectSelection(event)

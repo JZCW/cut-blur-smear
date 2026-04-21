@@ -86,6 +86,9 @@ class EditActivity : AppCompatActivity() {
         setupToolbar()
         setupSubPanels()
         setupTitleBar()
+        
+        // Set default tool to PAINT
+        binding.editImageView.editMode = EditImageView.EditMode.PAINT
     }
 
     override fun onDestroy() {
@@ -226,19 +229,21 @@ class EditActivity : AppCompatActivity() {
 
     private fun showToolDropdown() {
         val popup = PopupMenu(this, binding.tbTool, Gravity.START).apply {
-            menu.add(0, 1, 0, getString(R.string.paint))
-            menu.add(0, 2, 1, getString(R.string.mosaic))
-            menu.add(0, 3, 2, getString(R.string.blur))
-            menu.add(0, 4, 3, getString(R.string.text))
-            menu.add(0, 5, 4, getString(R.string.line))
-            menu.add(0, 6, 5, getString(R.string.arrow))
-            menu.add(0, 7, 6, getString(R.string.rectangle))
-            menu.add(0, 8, 7, getString(R.string.filled_rectangle))
-            menu.add(0, 9, 8, getString(R.string.circle))
-            menu.add(0, 10, 9, getString(R.string.filled_circle))
+            menu.add(0, 0, 0, getString(R.string.move))
+            menu.add(0, 1, 1, getString(R.string.paint))
+            menu.add(0, 2, 2, getString(R.string.mosaic))
+            menu.add(0, 3, 3, getString(R.string.blur))
+            menu.add(0, 4, 4, getString(R.string.text))
+            menu.add(0, 5, 5, getString(R.string.line))
+            menu.add(0, 6, 6, getString(R.string.arrow))
+            menu.add(0, 7, 7, getString(R.string.rectangle))
+            menu.add(0, 8, 8, getString(R.string.filled_rectangle))
+            menu.add(0, 9, 9, getString(R.string.circle))
+            menu.add(0, 10, 10, getString(R.string.filled_circle))
 
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
+                    0 -> binding.editImageView.editMode = EditImageView.EditMode.MOVE
                     1 -> binding.editImageView.editMode = EditImageView.EditMode.PAINT
                     2 -> binding.editImageView.editMode = EditImageView.EditMode.MOSAIC
                     3 -> binding.editImageView.editMode = EditImageView.EditMode.BLUR
