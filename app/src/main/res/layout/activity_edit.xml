@@ -66,7 +66,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"/>
 
-    <!-- Sub-panel container (tool / crop confirm) -->
+    <!-- Sub-panel container (tool) -->
     <FrameLayout
         android:id="@+id/subPanelContainer"
         android:layout_width="0dp"
@@ -148,35 +148,6 @@
                     android:textColor="@android:color/white"
                     android:textSize="12sp"/>
             </LinearLayout>
-        </LinearLayout>
-
-        <!-- Crop confirm sub-panel -->
-        <LinearLayout
-            android:id="@+id/panelCrop"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center"
-            android:padding="8dp"
-            android:visibility="gone">
-
-            <Button
-                android:id="@+id/btnCropCancel"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="8dp"
-                android:text="@string/cancel"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"/>
-
-            <Button
-                android:id="@+id/btnCropApply"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:text="@string/apply"
-                style="@style/Widget.MaterialComponents.Button"/>
         </LinearLayout>
 
     </FrameLayout>

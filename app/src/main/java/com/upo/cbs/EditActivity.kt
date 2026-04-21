@@ -18,6 +18,7 @@ import android.widget.PopupWindow
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -54,8 +55,23 @@ class EditActivity : AppCompatActivity() {
     private val stylePrefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
 
     // Which toolbar button is currently "active" (for tinting)
-    private enum class ToolbarActive { NONE, STYLE, TOOL, CROP }
+    private enum class ToolbarActive { NONE, STYLE, TOOL }
     private var toolbarActive = ToolbarActive.NONE
+
+    private val cropLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        val resultUri = result.data?.getParcelableExtra<Uri>(CropActivity.EXTRA_RESULT_URI) ?: return@registerForActivityResult
+        try {
+            contentResolver.openInputStream(resultUri)?.use { stream ->
+                val bmp = BitmapFactory.decodeStream(stream) ?: return@use
+                binding.editImageView.setBitmap(bmp)
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "裁剪结果加载失败", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -172,7 +188,7 @@ class EditActivity : AppCompatActivity() {
     private fun setupToolbar() {
         binding.tbStyle.setOnClickListener { toggleStylePopup() }
         binding.tbTool.setOnClickListener  { toggleToolDropdown() }
-        binding.tbCrop.setOnClickListener  { togglePanel(ToolbarActive.CROP)  }
+        binding.tbCrop.setOnClickListener  { openCropActivity() }
         binding.tbUndo.setOnClickListener  { binding.editImageView.undo() }
         binding.tbRedo.setOnClickListener  { binding.editImageView.redo() }
     }
@@ -189,28 +205,6 @@ class EditActivity : AppCompatActivity() {
         hideAllPanels()
         toolbarActive = ToolbarActive.STYLE
         showStylePopup()
-        updateToolbarTints()
-    }
-
-    private fun togglePanel(tapped: ToolbarActive) {
-        dismissStylePopup()
-        dismissToolDropdown()
-        if (toolbarActive == tapped) {
-            // Collapse
-            toolbarActive = ToolbarActive.NONE
-            hideAllPanels()
-            if (tapped == ToolbarActive.CROP) {
-                binding.editImageView.editMode = EditImageView.EditMode.NONE
-            }
-        } else {
-            toolbarActive = tapped
-            showPanel(tapped)
-            when (tapped) {
-                ToolbarActive.CROP  -> binding.editImageView.editMode = EditImageView.EditMode.CROP
-                ToolbarActive.STYLE, ToolbarActive.TOOL -> { /* panel drives mode */ }
-                ToolbarActive.NONE  -> {}
-            }
-        }
         updateToolbarTints()
     }
 
@@ -265,14 +259,8 @@ class EditActivity : AppCompatActivity() {
         toolPopupMenu = null
     }
 
-    private fun showPanel(active: ToolbarActive) {
-        binding.panelTool.isVisible  = active == ToolbarActive.TOOL
-        binding.panelCrop.isVisible  = active == ToolbarActive.CROP
-    }
-
     private fun hideAllPanels() {
         binding.panelTool.visibility  = View.GONE
-        binding.panelCrop.visibility  = View.GONE
     }
 
     private fun updateToolbarTints() {
@@ -280,7 +268,7 @@ class EditActivity : AppCompatActivity() {
         val inactiveAlpha = 0.4f
         binding.tbStyle.alpha = if (toolbarActive == ToolbarActive.STYLE) activeAlpha else inactiveAlpha
         binding.tbTool.alpha  = if (toolbarActive == ToolbarActive.TOOL)  activeAlpha else inactiveAlpha
-        binding.tbCrop.alpha  = if (toolbarActive == ToolbarActive.CROP)  activeAlpha else inactiveAlpha
+        binding.tbCrop.alpha  = if (toolbarActive == ToolbarActive.NONE) activeAlpha else inactiveAlpha
         binding.tbUndo.alpha  = activeAlpha
         binding.tbRedo.alpha  = activeAlpha
         // Reset all to full when nothing is active
@@ -288,6 +276,37 @@ class EditActivity : AppCompatActivity() {
             binding.tbStyle.alpha = activeAlpha
             binding.tbTool.alpha  = activeAlpha
             binding.tbCrop.alpha  = activeAlpha
+        }
+    }
+
+    private fun openCropActivity() {
+        dismissStylePopup()
+        dismissToolDropdown()
+        hideAllPanels()
+        toolbarActive = ToolbarActive.NONE
+        updateToolbarTints()
+
+        val bmp = binding.editImageView.getBitmap() ?: return
+        val imageUri = writeBitmapToCache(bmp, "crop_source") ?: run {
+            Toast.makeText(this, "无法打开裁剪页面", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val intent = Intent(this, CropActivity::class.java).apply {
+            putExtra(CropActivity.EXTRA_IMAGE_URI, imageUri)
+        }
+        cropLauncher.launch(intent)
+    }
+
+    private fun writeBitmapToCache(bitmap: Bitmap, prefix: String): Uri? {
+        return try {
+            val file = File(cacheDir, "${prefix}_${System.currentTimeMillis()}.png")
+            FileOutputStream(file).use { out ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
+            }
+            FileProvider.getUriForFile(this, "${packageName}.provider", file)
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -305,16 +324,6 @@ class EditActivity : AppCompatActivity() {
         }
         binding.btnModeBlur.setOnClickListener {
             binding.editImageView.editMode = EditImageView.EditMode.BLUR
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-
-        // Crop panel: apply / cancel
-        binding.btnCropApply.setOnClickListener {
-            binding.editImageView.applyCrop()
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnCropCancel.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.NONE
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
 
