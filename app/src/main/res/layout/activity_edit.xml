@@ -25,7 +25,8 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_arrow_back"
             android:contentDescription="@string/cancel"
-            android:padding="16dp"/>
+            android:padding="16dp"
+            android:visibility="gone"/>
 
         <TextView
             android:id="@+id/tvTitle"
@@ -42,7 +43,7 @@
             android:layout_width="56dp"
             android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_save"
+            android:src="@drawable/ic_save_action"
             android:contentDescription="@string/save"
             android:padding="16dp"/>
 
@@ -53,6 +54,15 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_share"
             android:contentDescription="@string/share"
+            android:padding="16dp"/>
+
+        <ImageButton
+            android:id="@+id/btnSettings"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_settings"
+            android:contentDescription="@string/settings"
             android:padding="16dp"/>
     </LinearLayout>
 
