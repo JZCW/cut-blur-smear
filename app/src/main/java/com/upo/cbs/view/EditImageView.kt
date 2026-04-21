@@ -108,6 +108,29 @@ class EditImageView @JvmOverloads constructor(
 
     fun getBitmap(): Bitmap? = workingBitmap
 
+    /** Snapshot current crop rect in bitmap coordinates. */
+    fun getCropRectSnapshot(): RectF? {
+        val bmp = workingBitmap ?: return null
+        val l = cropRect.left.coerceIn(0f, bmp.width.toFloat())
+        val t = cropRect.top.coerceIn(0f, bmp.height.toFloat())
+        val r = cropRect.right.coerceIn(0f, bmp.width.toFloat())
+        val b = cropRect.bottom.coerceIn(0f, bmp.height.toFloat())
+        if (r - l < 1f || b - t < 1f) return null
+        return RectF(l, t, r, b)
+    }
+
+    /** Apply crop by bitmap-space rect and keep undo/redo semantics consistent. */
+    fun applyCropRect(left: Float, top: Float, right: Float, bottom: Float) {
+        val bmp = workingBitmap ?: return
+        val clampedLeft = left.coerceIn(0f, bmp.width.toFloat())
+        val clampedTop = top.coerceIn(0f, bmp.height.toFloat())
+        val clampedRight = right.coerceIn(0f, bmp.width.toFloat())
+        val clampedBottom = bottom.coerceIn(0f, bmp.height.toFloat())
+        if (clampedRight - clampedLeft < 1f || clampedBottom - clampedTop < 1f) return
+        cropRect.set(clampedLeft, clampedTop, clampedRight, clampedBottom)
+        applyCrop()
+    }
+
     /** Apply current crop rect and replace working bitmap. Pushes undo entry. */
     fun applyCrop() {
         val bmp = workingBitmap ?: return

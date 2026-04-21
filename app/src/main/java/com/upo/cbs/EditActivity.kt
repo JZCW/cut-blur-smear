@@ -21,13 +21,13 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.FileProvider
 import com.upo.cbs.databinding.ActivityEditBinding
 import com.upo.cbs.view.EditImageView
 import java.io.File
@@ -62,15 +62,16 @@ class EditActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
-        val resultUri = result.data?.getParcelableExtra<Uri>(CropActivity.EXTRA_RESULT_URI) ?: return@registerForActivityResult
-        try {
-            contentResolver.openInputStream(resultUri)?.use { stream ->
-                val bmp = BitmapFactory.decodeStream(stream) ?: return@use
-                binding.editImageView.setBitmap(bmp)
-            }
-        } catch (_: Exception) {
+        val data = result.data ?: return@registerForActivityResult
+        val left = data.getFloatExtra(CropActivity.EXTRA_CROP_LEFT, Float.NaN)
+        val top = data.getFloatExtra(CropActivity.EXTRA_CROP_TOP, Float.NaN)
+        val right = data.getFloatExtra(CropActivity.EXTRA_CROP_RIGHT, Float.NaN)
+        val bottom = data.getFloatExtra(CropActivity.EXTRA_CROP_BOTTOM, Float.NaN)
+        if (left.isNaN() || top.isNaN() || right.isNaN() || bottom.isNaN()) {
             Toast.makeText(this, "裁剪结果加载失败", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
         }
+        binding.editImageView.applyCropRect(left, top, right, bottom)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -304,7 +305,7 @@ class EditActivity : AppCompatActivity() {
             FileOutputStream(file).use { out ->
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
             }
-            FileProvider.getUriForFile(this, "${packageName}.provider", file)
+            androidx.core.content.FileProvider.getUriForFile(this, "${packageName}.provider", file)
         } catch (_: Exception) {
             null
         }

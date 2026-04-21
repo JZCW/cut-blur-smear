@@ -1,7 +1,6 @@
 package com.upo.cbs
 
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -15,14 +14,15 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import com.upo.cbs.databinding.ActivityCropBinding
 import com.upo.cbs.view.EditImageView
-import java.io.File
-import java.io.FileOutputStream
 
 class CropActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_IMAGE_URI = "crop_image_uri"
-        const val EXTRA_RESULT_URI = "crop_result_uri"
+        const val EXTRA_CROP_LEFT = "crop_left"
+        const val EXTRA_CROP_TOP = "crop_top"
+        const val EXTRA_CROP_RIGHT = "crop_right"
+        const val EXTRA_CROP_BOTTOM = "crop_bottom"
     }
 
     private lateinit var binding: ActivityCropBinding
@@ -106,28 +106,16 @@ class CropActivity : AppCompatActivity() {
     }
 
     private fun confirmCrop() {
-        binding.editImageView.applyCrop()
-        val bitmap = binding.editImageView.getBitmap() ?: run {
+        val cropRect = binding.editImageView.getCropRectSnapshot() ?: run {
             Toast.makeText(this, "裁剪失败", Toast.LENGTH_SHORT).show()
             return
         }
-        val resultUri = writeBitmapToCache(bitmap) ?: run {
-            Toast.makeText(this, "裁剪失败", Toast.LENGTH_SHORT).show()
-            return
-        }
-        setResult(RESULT_OK, Intent().putExtra(EXTRA_RESULT_URI, resultUri))
+        val data = Intent()
+            .putExtra(EXTRA_CROP_LEFT, cropRect.left)
+            .putExtra(EXTRA_CROP_TOP, cropRect.top)
+            .putExtra(EXTRA_CROP_RIGHT, cropRect.right)
+            .putExtra(EXTRA_CROP_BOTTOM, cropRect.bottom)
+        setResult(RESULT_OK, data)
         finish()
-    }
-
-    private fun writeBitmapToCache(bitmap: Bitmap): Uri? {
-        return try {
-            val file = File(cacheDir, "crop_result_${System.currentTimeMillis()}.png")
-            FileOutputStream(file).use { out ->
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
-            }
-            FileProvider.getUriForFile(this, "${packageName}.provider", file)
-        } catch (_: Exception) {
-            null
-        }
     }
 }
