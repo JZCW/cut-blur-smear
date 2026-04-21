@@ -10,6 +10,12 @@
     <string name="blur">模糊</string>
     <string name="mosaic">马赛克</string>
     <string name="paint">画笔</string>
+    <string name="line">直线</string>
+    <string name="arrow">箭头</string>
+    <string name="rectangle">矩形</string>
+    <string name="filled_rectangle">实心矩形</string>
+    <string name="circle">圆形</string>
+    <string name="filled_circle">实心圆形</string>
     <string name="tool">工具</string>
     <string name="style">样式</string>
     <string name="undo">撤销</string>

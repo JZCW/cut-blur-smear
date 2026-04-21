@@ -15,6 +15,8 @@ import android.view.View
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import android.graphics.Path
+import kotlin.math.abs
 
 /**
  * Custom image editing view.
@@ -33,7 +35,7 @@ class EditImageView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     // ── Edit modes ────────────────────────────────────────────────────────────
-    enum class EditMode { NONE, CROP, MOSAIC, BLUR, PAINT }
+    enum class EditMode { NONE, CROP, MOSAIC, BLUR, PAINT, LINE, ARROW, RECT, FILLED_RECT, CIRCLE, FILLED_CIRCLE }
 
     // ── Public state ──────────────────────────────────────────────────────────
     var editMode: EditMode = EditMode.NONE
@@ -73,6 +75,13 @@ class EditImageView @JvmOverloads constructor(
     private var lastPanX = 0f
     private var lastPanY = 0f
 
+    // ── Shape state ────────────────────────────────────────────────────────────
+    private var shapeStartBitmapX = 0f
+    private var shapeStartBitmapY = 0f
+    private var shapeEndBitmapX = 0f
+    private var shapeEndBitmapY = 0f
+    private var shapeDragging = false
+
     private val scaleDetector = ScaleGestureDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -96,6 +105,11 @@ class EditImageView @JvmOverloads constructor(
     private val paintBrush = Paint().apply {
         style = Paint.Style.STROKE
         strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; isAntiAlias = true
+    }
+    private val shapePaint = Paint().apply {
+        isAntiAlias = true
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -180,6 +194,10 @@ class EditImageView @JvmOverloads constructor(
         val bmp = workingBitmap ?: return
         when (editMode) {
             EditMode.CROP -> cropRect.set(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat())
+            EditMode.LINE, EditMode.ARROW, EditMode.RECT, EditMode.FILLED_RECT,
+            EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> {
+                shapeDragging = false
+            }
             else -> {
                 strokeActive = false
                 brushScreenX = -1f; brushScreenY = -1f
@@ -199,8 +217,12 @@ class EditImageView @JvmOverloads constructor(
         val bmp = workingBitmap ?: return
         canvas.drawBitmap(bmp, imageMatrix, null)
         when (editMode) {
-            EditMode.CROP          -> drawCropOverlay(canvas)
+            EditMode.CROP -> drawCropOverlay(canvas)
             EditMode.MOSAIC, EditMode.BLUR -> drawBrushCursor(canvas)
+            EditMode.LINE, EditMode.ARROW, EditMode.RECT, EditMode.FILLED_RECT,
+            EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> {
+                if (shapeDragging) drawShapePreview(canvas)
+            }
             else -> {}
         }
     }
@@ -243,6 +265,8 @@ class EditImageView @JvmOverloads constructor(
             EditMode.MOSAIC -> handleBrush(event, applyFn = ::applyMosaicAt, interpolateFn = ::interpolateMosaic)
             EditMode.BLUR  -> handleBrush(event, applyFn = ::applyGaussianBlurAt, interpolateFn = ::interpolateBlur)
             EditMode.PAINT -> handlePaint(event)
+            EditMode.LINE, EditMode.ARROW, EditMode.RECT, EditMode.FILLED_RECT,
+            EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> handleShape(event)
         }
         return true
     }
@@ -493,5 +517,123 @@ class EditImageView @JvmOverloads constructor(
     private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float {
         val dx = x1 - x2; val dy = y1 - y2
         return sqrt(dx * dx + dy * dy)
+    }
+
+    // ── Shape tool ────────────────────────────────────────────────────────────
+
+    private fun handleShape(event: MotionEvent) {
+        val bmp = workingBitmap ?: return
+        val bp = screenToBitmap(event.x, event.y)
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> {
+                pushUndo(bmp)
+                shapeDragging = true
+                shapeStartBitmapX = bp.x; shapeStartBitmapY = bp.y
+                shapeEndBitmapX = bp.x; shapeEndBitmapY = bp.y
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                shapeEndBitmapX = bp.x; shapeEndBitmapY = bp.y
+                invalidate()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                shapeEndBitmapX = bp.x; shapeEndBitmapY = bp.y
+                commitShape(bmp)
+                shapeDragging = false
+                invalidate()
+            }
+        }
+    }
+
+    private fun drawShapePreview(canvas: Canvas) {
+        val start = bitmapToScreen(shapeStartBitmapX, shapeStartBitmapY)
+        val end   = bitmapToScreen(shapeEndBitmapX,   shapeEndBitmapY)
+        val scale = currentScale()
+        val sw = (brushSize * 0.5f * scale).coerceAtLeast(2f)
+        configShapePaint(sw)
+        drawShapeOnCanvas(canvas, start.x, start.y, end.x, end.y, sw)
+    }
+
+    private fun commitShape(bmp: Bitmap) {
+        val sw = (brushSize * 0.5f).coerceAtLeast(2f)
+        configShapePaint(sw)
+        drawShapeOnCanvas(
+            Canvas(bmp),
+            shapeStartBitmapX, shapeStartBitmapY,
+            shapeEndBitmapX,   shapeEndBitmapY,
+            sw
+        )
+    }
+
+    private fun configShapePaint(sw: Float) {
+        shapePaint.color = paintColor
+        shapePaint.strokeWidth = sw
+    }
+
+    private fun drawShapeOnCanvas(
+        canvas: Canvas,
+        x0: Float, y0: Float,
+        x1: Float, y1: Float,
+        sw: Float
+    ) {
+        when (editMode) {
+            EditMode.LINE -> {
+                shapePaint.style = Paint.Style.STROKE
+                canvas.drawLine(x0, y0, x1, y1, shapePaint)
+            }
+            EditMode.ARROW -> {
+                shapePaint.style = Paint.Style.STROKE
+                canvas.drawLine(x0, y0, x1, y1, shapePaint)
+                drawArrowHead(canvas, x0, y0, x1, y1, sw)
+            }
+            EditMode.RECT -> {
+                shapePaint.style = Paint.Style.STROKE
+                canvas.drawRect(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1), shapePaint)
+            }
+            EditMode.FILLED_RECT -> {
+                shapePaint.style = Paint.Style.FILL
+                canvas.drawRect(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1), shapePaint)
+            }
+            EditMode.CIRCLE -> {
+                shapePaint.style = Paint.Style.STROKE
+                val cx = (x0 + x1) / 2f; val cy = (y0 + y1) / 2f
+                val rx = abs(x1 - x0) / 2f; val ry = abs(y1 - y0) / 2f
+                canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, shapePaint)
+            }
+            EditMode.FILLED_CIRCLE -> {
+                shapePaint.style = Paint.Style.FILL
+                val cx = (x0 + x1) / 2f; val cy = (y0 + y1) / 2f
+                val rx = abs(x1 - x0) / 2f; val ry = abs(y1 - y0) / 2f
+                canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, shapePaint)
+            }
+            else -> {}
+        }
+    }
+
+    /** Draw a filled arrowhead triangle at (x1,y1) pointing from (x0,y0). */
+    private fun drawArrowHead(canvas: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, sw: Float) {
+        val dx = x1 - x0; val dy = y1 - y0
+        val len = sqrt(dx * dx + dy * dy)
+        if (len < 1f) return
+        val ux = dx / len; val uy = dy / len
+        val headLen   = sw * 5f
+        val headWidth = sw * 2.5f
+        val ax = x1 - ux * headLen; val ay = y1 - uy * headLen
+        val px = -uy * headWidth;   val py =  ux * headWidth
+        val path = Path()
+        path.moveTo(x1, y1)
+        path.lineTo(ax + px, ay + py)
+        path.lineTo(ax - px, ay - py)
+        path.close()
+        val oldStyle = shapePaint.style
+        shapePaint.style = Paint.Style.FILL
+        canvas.drawPath(path, shapePaint)
+        shapePaint.style = oldStyle
+    }
+
+    private fun bitmapToScreen(bx: Float, by: Float): PointF {
+        val pts = floatArrayOf(bx, by)
+        imageMatrix.mapPoints(pts)
+        return PointF(pts[0], pts[1])
     }
 }
