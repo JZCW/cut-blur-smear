@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.PopupWindow
 import android.widget.SeekBar
 import android.widget.TextView
@@ -48,6 +49,7 @@ class EditActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditBinding
     private var stylePopupWindow: PopupWindow? = null
+    private var toolPopupMenu: PopupMenu? = null
     private var customColor: Int? = null
     private val stylePrefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
 
@@ -70,6 +72,7 @@ class EditActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        dismissToolDropdown()
         dismissStylePopup()
         super.onDestroy()
     }
@@ -168,13 +171,14 @@ class EditActivity : AppCompatActivity() {
 
     private fun setupToolbar() {
         binding.tbStyle.setOnClickListener { toggleStylePopup() }
-        binding.tbTool.setOnClickListener  { togglePanel(ToolbarActive.TOOL)  }
+        binding.tbTool.setOnClickListener  { toggleToolDropdown() }
         binding.tbCrop.setOnClickListener  { togglePanel(ToolbarActive.CROP)  }
         binding.tbUndo.setOnClickListener  { binding.editImageView.undo() }
         binding.tbRedo.setOnClickListener  { binding.editImageView.redo() }
     }
 
     private fun toggleStylePopup() {
+        dismissToolDropdown()
         if (stylePopupWindow?.isShowing == true) {
             dismissStylePopup()
             toolbarActive = ToolbarActive.NONE
@@ -190,6 +194,7 @@ class EditActivity : AppCompatActivity() {
 
     private fun togglePanel(tapped: ToolbarActive) {
         dismissStylePopup()
+        dismissToolDropdown()
         if (toolbarActive == tapped) {
             // Collapse
             toolbarActive = ToolbarActive.NONE
@@ -207,6 +212,57 @@ class EditActivity : AppCompatActivity() {
             }
         }
         updateToolbarTints()
+    }
+
+    private fun toggleToolDropdown() {
+        if (toolPopupMenu != null) {
+            dismissToolDropdown()
+            toolbarActive = ToolbarActive.NONE
+            updateToolbarTints()
+            return
+        }
+
+        dismissStylePopup()
+        hideAllPanels()
+        toolbarActive = ToolbarActive.TOOL
+        updateToolbarTints()
+        showToolDropdown()
+    }
+
+    private fun showToolDropdown() {
+        val popup = PopupMenu(this, binding.tbTool, Gravity.START).apply {
+            menu.add(0, 1, 0, getString(R.string.paint))
+            menu.add(0, 2, 1, getString(R.string.mosaic))
+            menu.add(0, 3, 2, getString(R.string.blur))
+
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> binding.editImageView.editMode = EditImageView.EditMode.PAINT
+                    2 -> binding.editImageView.editMode = EditImageView.EditMode.MOSAIC
+                    3 -> binding.editImageView.editMode = EditImageView.EditMode.BLUR
+                }
+                toolbarActive = ToolbarActive.NONE
+                updateToolbarTints()
+                true
+            }
+
+            setOnDismissListener {
+                toolPopupMenu = null
+                if (toolbarActive == ToolbarActive.TOOL) {
+                    toolbarActive = ToolbarActive.NONE
+                    updateToolbarTints()
+                }
+            }
+        }
+
+        toolPopupMenu = popup
+        popup.show()
+    }
+
+    private fun dismissToolDropdown() {
+        toolPopupMenu?.setOnDismissListener(null)
+        toolPopupMenu?.dismiss()
+        toolPopupMenu = null
     }
 
     private fun showPanel(active: ToolbarActive) {
