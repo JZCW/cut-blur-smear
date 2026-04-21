@@ -6,12 +6,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.PopupWindow
@@ -88,7 +90,8 @@ class EditActivity : AppCompatActivity() {
         setupTitleBar()
         
         // Set default tool to PAINT
-        binding.editImageView.editMode = EditImageView.EditMode.PAINT
+        setEditMode(EditImageView.EditMode.PAINT)
+        updateStyleSelectorIcon()
     }
 
     override fun onDestroy() {
@@ -243,17 +246,17 @@ class EditActivity : AppCompatActivity() {
 
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
-                    0 -> binding.editImageView.editMode = EditImageView.EditMode.MOVE
-                    1 -> binding.editImageView.editMode = EditImageView.EditMode.PAINT
-                    2 -> binding.editImageView.editMode = EditImageView.EditMode.MOSAIC
-                    3 -> binding.editImageView.editMode = EditImageView.EditMode.BLUR
-                    4 -> binding.editImageView.editMode = EditImageView.EditMode.TEXT
-                    5 -> binding.editImageView.editMode = EditImageView.EditMode.LINE
-                    6 -> binding.editImageView.editMode = EditImageView.EditMode.ARROW
-                    7 -> binding.editImageView.editMode = EditImageView.EditMode.RECT
-                    8 -> binding.editImageView.editMode = EditImageView.EditMode.FILLED_RECT
-                    9 -> binding.editImageView.editMode = EditImageView.EditMode.CIRCLE
-                    10 -> binding.editImageView.editMode = EditImageView.EditMode.FILLED_CIRCLE
+                    0 -> setEditMode(EditImageView.EditMode.MOVE)
+                    1 -> setEditMode(EditImageView.EditMode.PAINT)
+                    2 -> setEditMode(EditImageView.EditMode.MOSAIC)
+                    3 -> setEditMode(EditImageView.EditMode.BLUR)
+                    4 -> setEditMode(EditImageView.EditMode.TEXT)
+                    5 -> setEditMode(EditImageView.EditMode.LINE)
+                    6 -> setEditMode(EditImageView.EditMode.ARROW)
+                    7 -> setEditMode(EditImageView.EditMode.RECT)
+                    8 -> setEditMode(EditImageView.EditMode.FILLED_RECT)
+                    9 -> setEditMode(EditImageView.EditMode.CIRCLE)
+                    10 -> setEditMode(EditImageView.EditMode.FILLED_CIRCLE)
                 }
                 toolbarActive = ToolbarActive.NONE
                 updateToolbarTints()
@@ -335,43 +338,43 @@ class EditActivity : AppCompatActivity() {
     private fun setupSubPanels() {
         // Tool panel: mode selection
         binding.btnModePaint.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.PAINT
+            setEditMode(EditImageView.EditMode.PAINT)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeMosaic.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.MOSAIC
+            setEditMode(EditImageView.EditMode.MOSAIC)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeBlur.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.BLUR
+            setEditMode(EditImageView.EditMode.BLUR)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeText.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.TEXT
+            setEditMode(EditImageView.EditMode.TEXT)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeLine.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.LINE
+            setEditMode(EditImageView.EditMode.LINE)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeArrow.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.ARROW
+            setEditMode(EditImageView.EditMode.ARROW)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeRect.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.RECT
+            setEditMode(EditImageView.EditMode.RECT)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeFilledRect.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.FILLED_RECT
+            setEditMode(EditImageView.EditMode.FILLED_RECT)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeCircle.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.CIRCLE
+            setEditMode(EditImageView.EditMode.CIRCLE)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeFilledCircle.setOnClickListener {
-            binding.editImageView.editMode = EditImageView.EditMode.FILLED_CIRCLE
+            setEditMode(EditImageView.EditMode.FILLED_CIRCLE)
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
 
@@ -488,6 +491,7 @@ class EditActivity : AppCompatActivity() {
     private fun applyPaintColor(color: Int) {
         binding.editImageView.paintColor = color
         stylePrefs.edit().putInt(KEY_LAST_PAINT_COLOR, color).apply()
+        updateStyleSelectorIcon()
     }
 
     private fun restoreLastPaintColor() {
@@ -496,6 +500,47 @@ class EditActivity : AppCompatActivity() {
         if (color !in PALETTE) {
             customColor = color
         }
+        updateStyleSelectorIcon()
+    }
+
+    private fun setEditMode(mode: EditImageView.EditMode) {
+        binding.editImageView.editMode = mode
+        updateToolSelectorIcon()
+    }
+
+    private fun updateToolSelectorIcon() {
+        binding.ivTbTool.setImageResource(iconForMode(binding.editImageView.editMode))
+    }
+
+    private fun iconForMode(mode: EditImageView.EditMode): Int {
+        return when (mode) {
+            EditImageView.EditMode.MOVE -> R.drawable.ic_move
+            EditImageView.EditMode.PAINT -> R.drawable.ic_tool
+            EditImageView.EditMode.MOSAIC -> R.drawable.ic_blur
+            EditImageView.EditMode.BLUR -> R.drawable.ic_blur_circle
+            EditImageView.EditMode.TEXT -> R.drawable.ic_text_tool
+            EditImageView.EditMode.LINE -> R.drawable.ic_shape_line
+            EditImageView.EditMode.ARROW -> R.drawable.ic_shape_arrow
+            EditImageView.EditMode.RECT -> R.drawable.ic_shape_rect
+            EditImageView.EditMode.FILLED_RECT -> R.drawable.ic_shape_rect_filled
+            EditImageView.EditMode.CIRCLE -> R.drawable.ic_shape_circle
+            EditImageView.EditMode.FILLED_CIRCLE -> R.drawable.ic_shape_circle_filled
+            EditImageView.EditMode.CROP -> R.drawable.ic_crop
+            EditImageView.EditMode.NONE -> R.drawable.ic_tool
+        }
+    }
+
+    private fun updateStyleSelectorIcon() {
+        val color = binding.editImageView.paintColor
+        val strokeWidthPx = (2f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        binding.ivTbStyle.setImageDrawable(
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke(strokeWidthPx, Color.WHITE)
+            }
+        )
+        binding.ivTbStyle.scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
     private fun showCustomColorDialog(onColorSelected: (Int) -> Unit) {

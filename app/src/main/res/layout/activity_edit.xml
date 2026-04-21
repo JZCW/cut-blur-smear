@@ -395,11 +395,11 @@
             android:orientation="vertical"
             android:gravity="center"
             android:background="?attr/selectableItemBackgroundBorderless">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            <ImageView
+                android:id="@+id/ivTbStyle"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:src="@drawable/ic_style"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/style"
-                android:textColor="@android:color/white" android:textSize="11sp"/>
         </LinearLayout>
 
         <!-- Tool -->
@@ -411,11 +411,11 @@
             android:orientation="vertical"
             android:gravity="center"
             android:background="?attr/selectableItemBackgroundBorderless">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            <ImageView
+                android:id="@+id/ivTbTool"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:src="@drawable/ic_tool"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/tool"
-                android:textColor="@android:color/white" android:textSize="11sp"/>
         </LinearLayout>
 
         <!-- Crop -->
@@ -429,9 +429,6 @@
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView android:layout_width="24dp" android:layout_height="24dp"
                 android:src="@drawable/ic_crop"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/crop"
-                android:textColor="@android:color/white" android:textSize="11sp"/>
         </LinearLayout>
 
         <!-- Undo -->
@@ -445,9 +442,6 @@
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView android:layout_width="24dp" android:layout_height="24dp"
                 android:src="@drawable/ic_undo"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/undo"
-                android:textColor="@android:color/white" android:textSize="11sp"/>
         </LinearLayout>
 
         <!-- Redo -->
@@ -461,9 +455,6 @@
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView android:layout_width="24dp" android:layout_height="24dp"
                 android:src="@drawable/ic_redo"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/redo"
-                android:textColor="@android:color/white" android:textSize="11sp"/>
         </LinearLayout>
 
     </LinearLayout>
