@@ -530,22 +530,24 @@ class EditImageView @JvmOverloads constructor(
                 pushUndo(bmp)
                 lastBitmapX = bp.x; lastBitmapY = bp.y
                 paintBrush.color = paintColor
-                paintBrush.strokeWidth = brushSize * 2f
-                paintBrush.style = Paint.Style.FILL_AND_STROKE
-                Canvas(bmp).drawCircle(bp.x, bp.y, brushSize, paintBrush)
+                paintBrush.strokeWidth = (brushSize * 0.5f).coerceAtLeast(2f)
+                paintBrush.style = Paint.Style.STROKE
+                Canvas(bmp).drawPoint(bp.x, bp.y, paintBrush)
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
                 if (strokeActive) {
                     paintBrush.color = paintColor
-                    paintBrush.strokeWidth = brushSize * 2f
+                    paintBrush.strokeWidth = (brushSize * 0.5f).coerceAtLeast(2f)
                     paintBrush.style = Paint.Style.STROKE
                     Canvas(bmp).drawLine(lastBitmapX, lastBitmapY, bp.x, bp.y, paintBrush)
                     lastBitmapX = bp.x; lastBitmapY = bp.y
                     invalidate()
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> strokeActive = false
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                strokeActive = false
+            }
         }
     }
 
@@ -741,9 +743,17 @@ class EditImageView @JvmOverloads constructor(
                 canvas.drawLine(x0, y0, x1, y1, shapePaint)
             }
             EditMode.ARROW -> {
-                shapePaint.style = Paint.Style.STROKE
-                canvas.drawLine(x0, y0, x1, y1, shapePaint)
-                drawArrowHead(canvas, x0, y0, x1, y1, sw)
+                val dx = x1 - x0; val dy = y1 - y0
+                val len = sqrt(dx * dx + dy * dy)
+                if (len >= 1f) {
+                    val ux = dx / len; val uy = dy / len
+                    val headLen = sw * 5f
+                    val lineEndX = x1 - ux * headLen
+                    val lineEndY = y1 - uy * headLen
+                    shapePaint.style = Paint.Style.STROKE
+                    canvas.drawLine(x0, y0, lineEndX, lineEndY, shapePaint)
+                    drawArrowHead(canvas, x0, y0, x1, y1, sw)
+                }
             }
             EditMode.RECT -> {
                 shapePaint.style = Paint.Style.STROKE
