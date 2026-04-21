@@ -20,6 +20,7 @@ import android.widget.PopupWindow
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -88,7 +89,11 @@ class EditActivity : AppCompatActivity() {
         setupToolbar()
         setupSubPanels()
         setupTitleBar()
-        
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { confirmLeave() }
+        })
+
         // Set default tool to PAINT
         setEditMode(EditImageView.EditMode.PAINT)
         updateStyleSelectorIcon()
@@ -185,9 +190,22 @@ class EditActivity : AppCompatActivity() {
     // ── Title bar ─────────────────────────────────────────────────────────────
 
     private fun setupTitleBar() {
-        binding.btnBack.setOnClickListener { finish() }
+        binding.btnBack.setOnClickListener { confirmLeave() }
         binding.btnSave.setOnClickListener { saveToGallery() }
         binding.btnShare.setOnClickListener { shareImage() }
+    }
+
+    private fun confirmLeave() {
+        if (!binding.editImageView.isModified) {
+            finish()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.unsaved_changes_title))
+            .setMessage(getString(R.string.unsaved_changes_message))
+            .setPositiveButton(getString(R.string.leave_without_saving)) { _, _ -> finish() }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
     }
 
     // ── Toolbar (5 buttons) ───────────────────────────────────────────────────
@@ -698,6 +716,7 @@ class EditActivity : AppCompatActivity() {
                 if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out))
                     throw Exception("compress failed")
             }
+            binding.editImageView.markSaved()
             Toast.makeText(this, getString(R.string.saved), Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()

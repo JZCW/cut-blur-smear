@@ -39,4 +39,7 @@
     <string name="custom_color_blue">蓝</string>
     <string name="preset_colors">预定义颜色</string>
     <string name="current_color">当前颜色</string>
+    <string name="unsaved_changes_title">未保存的更改</string>
+    <string name="unsaved_changes_message">图片已编辑但尚未保存，确定要离开吗？</string>
+    <string name="leave_without_saving">不保存离开</string>
 </resources>

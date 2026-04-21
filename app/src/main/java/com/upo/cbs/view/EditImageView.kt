@@ -224,6 +224,13 @@ class EditImageView @JvmOverloads constructor(
     fun canUndo(): Boolean = undoStack.isNotEmpty()
     fun canRedo(): Boolean = redoStack.isNotEmpty()
 
+    /** True if the bitmap has been edited since the last [markSaved] call. */
+    var isModified: Boolean = false
+        private set
+
+    /** Reset the modified flag after the user saves. */
+    fun markSaved() { isModified = false }
+
     // ── Init helpers ──────────────────────────────────────────────────────────
 
     private fun initMatrix() {
@@ -640,6 +647,7 @@ class EditImageView @JvmOverloads constructor(
         if (undoStack.size >= maxStackDepth) undoStack.removeFirst()
         undoStack.addLast(bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, true))
         redoStack.clear()
+        isModified = true
     }
 
     private fun pushRedo(bmp: Bitmap) {
