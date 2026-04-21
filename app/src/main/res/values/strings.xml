@@ -29,6 +29,7 @@
     <string name="permission_required">需要相机权限</string>
     <string name="brush_small">小</string>
     <string name="brush_large">大</string>
+    <string name="blur_strength">模糊程度</string>
     <string name="move">移动</string>
     <string name="custom_color">自定义颜色</string>
     <string name="custom_color_title">选择自定义颜色</string>

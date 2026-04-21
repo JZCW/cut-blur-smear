@@ -384,10 +384,38 @@ class EditActivity : AppCompatActivity() {
 
     private fun showStylePopup() {
         val popupView = LayoutInflater.from(this).inflate(R.layout.popup_style_selector, null)
+        val tvPresetColors = popupView.findViewById<TextView>(R.id.tvPresetColors)
         val colorWrapContainer = popupView.findViewById<LinearLayout>(R.id.colorSwatchWrapContainer)
+        val currentColorRow = popupView.findViewById<LinearLayout>(R.id.currentColorRow)
         val currentColorPreview = popupView.findViewById<View>(R.id.currentColorPreview)
+        val brushSizeRow = popupView.findViewById<LinearLayout>(R.id.brushSizeRow)
+        val tvBrushSizeStart = popupView.findViewById<TextView>(R.id.tvBrushSizeStart)
+        val tvBrushSizeEnd = popupView.findViewById<TextView>(R.id.tvBrushSizeEnd)
         val seekBrushSize = popupView.findViewById<SeekBar>(R.id.seekBrushSizePopup)
         val btnCustomColor = popupView.findViewById<TextView>(R.id.btnCustomColor)
+
+        val mode = binding.editImageView.editMode
+        val isBlurLikeMode = mode == EditImageView.EditMode.MOSAIC || mode == EditImageView.EditMode.BLUR
+        val isFilledShapeMode =
+            mode == EditImageView.EditMode.FILLED_RECT || mode == EditImageView.EditMode.FILLED_CIRCLE
+        val showColorSelector = !isBlurLikeMode
+        val showSizeSlider = !isFilledShapeMode
+
+        tvPresetColors.visibility = if (showColorSelector) View.VISIBLE else View.GONE
+        colorWrapContainer.visibility = if (showColorSelector) View.VISIBLE else View.GONE
+        currentColorRow.visibility = if (showColorSelector) View.VISIBLE else View.GONE
+        btnCustomColor.visibility = if (showColorSelector) View.VISIBLE else View.GONE
+
+        brushSizeRow.visibility = if (showSizeSlider) View.VISIBLE else View.GONE
+        if (showSizeSlider) {
+            if (isBlurLikeMode) {
+                tvBrushSizeStart.text = getString(R.string.blur_strength)
+                tvBrushSizeEnd.visibility = View.GONE
+            } else {
+                tvBrushSizeStart.text = getString(R.string.brush_small)
+                tvBrushSizeEnd.visibility = View.VISIBLE
+            }
+        }
 
         seekBrushSize.progress = ((binding.editImageView.brushSize - 10f) / 1.5f)
             .toInt()
@@ -402,7 +430,9 @@ class EditActivity : AppCompatActivity() {
 
         val dm = resources.displayMetrics
         val popupWidth = minOf((dm.widthPixels * 0.86f).toInt(), (360f * dm.density).toInt())
-        buildPresetColorSwatches(colorWrapContainer, currentColorPreview, popupWidth)
+        if (showColorSelector) {
+            buildPresetColorSwatches(colorWrapContainer, currentColorPreview, popupWidth)
+        }
 
         val openCustomColorPicker = {
             showCustomColorDialog { selected ->
@@ -412,14 +442,16 @@ class EditActivity : AppCompatActivity() {
             }
         }
 
-        currentColorPreview.setOnClickListener { openCustomColorPicker() }
-        currentColorPreview.setOnLongClickListener {
-            openCustomColorPicker()
-            true
-        }
+        if (showColorSelector) {
+            currentColorPreview.setOnClickListener { openCustomColorPicker() }
+            currentColorPreview.setOnLongClickListener {
+                openCustomColorPicker()
+                true
+            }
 
-        btnCustomColor.setOnClickListener {
-            openCustomColorPicker()
+            btnCustomColor.setOnClickListener {
+                openCustomColorPicker()
+            }
         }
 
         stylePopupWindow = PopupWindow(

@@ -7,6 +7,7 @@
     android:background="@drawable/bg_style_popup">
 
     <TextView
+        android:id="@+id/tvPresetColors"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/preset_colors"
@@ -22,6 +23,7 @@
         android:paddingBottom="2dp" />
 
     <LinearLayout
+        android:id="@+id/currentColorRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -43,6 +45,7 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/brushSizeRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -50,6 +53,7 @@
         android:paddingTop="4dp">
 
         <TextView
+            android:id="@+id/tvBrushSizeStart"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingEnd="8dp"
@@ -66,6 +70,7 @@
             android:progress="30" />
 
         <TextView
+            android:id="@+id/tvBrushSizeEnd"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingStart="8dp"
