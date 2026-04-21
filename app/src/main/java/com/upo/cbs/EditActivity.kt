@@ -37,6 +37,8 @@ class EditActivity : AppCompatActivity() {
         const val EXTRA_IMAGE_URI = "image_uri"
         const val EXTRA_BITMAP_WIDTH  = "bitmap_width"
         const val EXTRA_BITMAP_HEIGHT = "bitmap_height"
+        private const val PREFS_NAME = "edit_style_prefs"
+        private const val KEY_LAST_PAINT_COLOR = "last_paint_color"
         private val PALETTE = listOf(
             Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
             0xFFFF9800.toInt(), 0xFFE91E63.toInt(), 0xFF9C27B0.toInt(),
@@ -47,6 +49,7 @@ class EditActivity : AppCompatActivity() {
     private lateinit var binding: ActivityEditBinding
     private var stylePopupWindow: PopupWindow? = null
     private var customColor: Int? = null
+    private val stylePrefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
 
     // Which toolbar button is currently "active" (for tinting)
     private enum class ToolbarActive { NONE, STYLE, TOOL, CROP }
@@ -60,6 +63,7 @@ class EditActivity : AppCompatActivity() {
         applySystemBarInsets()
 
         loadImage()
+        restoreLastPaintColor()
         setupToolbar()
         setupSubPanels()
         setupTitleBar()
@@ -264,7 +268,8 @@ class EditActivity : AppCompatActivity() {
 
     private fun showStylePopup() {
         val popupView = LayoutInflater.from(this).inflate(R.layout.popup_style_selector, null)
-        val colorRow = popupView.findViewById<LinearLayout>(R.id.colorSwatchRowPopup)
+        val colorWrapContainer = popupView.findViewById<LinearLayout>(R.id.colorSwatchWrapContainer)
+        val currentColorPreview = popupView.findViewById<View>(R.id.currentColorPreview)
         val seekBrushSize = popupView.findViewById<SeekBar>(R.id.seekBrushSizePopup)
         val btnCustomColor = popupView.findViewById<TextView>(R.id.btnCustomColor)
 
@@ -279,18 +284,27 @@ class EditActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(sb: SeekBar) {}
         })
 
-        buildColorSwatches(colorRow)
+        val dm = resources.displayMetrics
+        val popupWidth = minOf((dm.widthPixels * 0.86f).toInt(), (360f * dm.density).toInt())
+        buildPresetColorSwatches(colorWrapContainer, currentColorPreview, popupWidth)
 
-        btnCustomColor.setOnClickListener {
+        val openCustomColorPicker = {
             showCustomColorDialog { selected ->
                 customColor = selected
-                binding.editImageView.paintColor = selected
-                buildColorSwatches(colorRow)
+                applyPaintColor(selected)
+                buildPresetColorSwatches(colorWrapContainer, currentColorPreview, popupWidth)
             }
         }
 
-        val dm = resources.displayMetrics
-        val popupWidth = minOf((dm.widthPixels * 0.86f).toInt(), (360f * dm.density).toInt())
+        currentColorPreview.setOnClickListener { openCustomColorPicker() }
+        currentColorPreview.setOnLongClickListener {
+            openCustomColorPicker()
+            true
+        }
+
+        btnCustomColor.setOnClickListener {
+            openCustomColorPicker()
+        }
 
         stylePopupWindow = PopupWindow(
             popupView,
@@ -320,32 +334,54 @@ class EditActivity : AppCompatActivity() {
 
     // ── Color swatches ────────────────────────────────────────────────────────
 
-    private fun buildColorSwatches(container: LinearLayout) {
+    private fun buildPresetColorSwatches(
+        container: LinearLayout,
+        currentColorPreview: View,
+        popupWidthPx: Int
+    ) {
         container.removeAllViews()
         val dp = resources.displayMetrics.density
         val size = (36 * dp).toInt()
         val margin = (6 * dp).toInt()
         val strokeW = (2 * dp)
         val selectedColor = binding.editImageView.paintColor
-        val palette = buildList {
-            customColor?.let { add(it) }
-            addAll(PALETTE)
-        }.distinct()
+        val itemWidth = size + margin * 2
+        val maxColumns = (popupWidthPx / itemWidth).coerceAtLeast(1)
 
-        palette.forEach { color ->
-            val v = View(this)
-            v.background = makeSwatchDrawable(color, (size / 2f), strokeW)
-            val lp = android.widget.LinearLayout.LayoutParams(size, size)
-            lp.setMargins(margin, margin, margin, margin)
-            v.layoutParams = lp
-            v.alpha = if (color == selectedColor) 1f else 0.5f
-            v.setOnClickListener {
-                binding.editImageView.paintColor = color
-                // visual: mark selected
-                container.children.forEach { it.alpha = 0.5f }
-                v.alpha = 1f
+        PALETTE.chunked(maxColumns).forEach { rowColors ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.START
             }
-            container.addView(v)
+            rowColors.forEach { color ->
+                val v = View(this)
+                v.background = makeSwatchDrawable(color, (size / 2f), strokeW)
+                val lp = android.widget.LinearLayout.LayoutParams(size, size)
+                lp.setMargins(margin, margin, margin, margin)
+                v.layoutParams = lp
+                v.alpha = if (color == selectedColor) 1f else 0.5f
+                v.setOnClickListener {
+                    applyPaintColor(color)
+                    buildPresetColorSwatches(container, currentColorPreview, popupWidthPx)
+                }
+                row.addView(v)
+            }
+            container.addView(row)
+        }
+
+        currentColorPreview.background = makeSwatchDrawable(selectedColor, 15f * dp, strokeW)
+    }
+
+    private fun applyPaintColor(color: Int) {
+        binding.editImageView.paintColor = color
+        stylePrefs.edit().putInt(KEY_LAST_PAINT_COLOR, color).apply()
+    }
+
+    private fun restoreLastPaintColor() {
+        val color = stylePrefs.getInt(KEY_LAST_PAINT_COLOR, Color.BLACK)
+        binding.editImageView.paintColor = color
+        if (color !in PALETTE) {
+            customColor = color
         }
     }
 
@@ -495,7 +531,3 @@ class EditActivity : AppCompatActivity() {
         }
     }
 }
-
-// Extension for iterating LinearLayout children
-private val android.widget.LinearLayout.children: Sequence<View>
-    get() = sequence { for (i in 0 until childCount) yield(getChildAt(i)) }

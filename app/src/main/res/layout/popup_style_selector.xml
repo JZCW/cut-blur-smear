@@ -6,19 +6,41 @@
     android:padding="12dp"
     android:background="@drawable/bg_style_popup">
 
-    <HorizontalScrollView
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/preset_colors"
+        android:textColor="#D9FFFFFF"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:id="@+id/colorSwatchWrapContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:scrollbars="none">
+        android:orientation="vertical"
+        android:paddingTop="4dp"
+        android:paddingBottom="2dp" />
 
-        <LinearLayout
-            android:id="@+id/colorSwatchRowPopup"
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp">
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="4dp" />
-    </HorizontalScrollView>
+            android:text="@string/current_color"
+            android:textColor="#D9FFFFFF"
+            android:textSize="12sp" />
+
+        <View
+            android:id="@+id/currentColorPreview"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="10dp" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"

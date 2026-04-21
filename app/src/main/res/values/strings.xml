@@ -26,4 +26,6 @@
     <string name="custom_color_red">红</string>
     <string name="custom_color_green">绿</string>
     <string name="custom_color_blue">蓝</string>
+    <string name="preset_colors">预定义颜色</string>
+    <string name="current_color">当前颜色</string>
 </resources>
