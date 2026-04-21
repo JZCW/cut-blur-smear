@@ -229,24 +229,26 @@ class EditActivity : AppCompatActivity() {
             menu.add(0, 1, 0, getString(R.string.paint))
             menu.add(0, 2, 1, getString(R.string.mosaic))
             menu.add(0, 3, 2, getString(R.string.blur))
-            menu.add(0, 4, 3, getString(R.string.line))
-            menu.add(0, 5, 4, getString(R.string.arrow))
-            menu.add(0, 6, 5, getString(R.string.rectangle))
-            menu.add(0, 7, 6, getString(R.string.filled_rectangle))
-            menu.add(0, 8, 7, getString(R.string.circle))
-            menu.add(0, 9, 8, getString(R.string.filled_circle))
+            menu.add(0, 4, 3, getString(R.string.text))
+            menu.add(0, 5, 4, getString(R.string.line))
+            menu.add(0, 6, 5, getString(R.string.arrow))
+            menu.add(0, 7, 6, getString(R.string.rectangle))
+            menu.add(0, 8, 7, getString(R.string.filled_rectangle))
+            menu.add(0, 9, 8, getString(R.string.circle))
+            menu.add(0, 10, 9, getString(R.string.filled_circle))
 
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     1 -> binding.editImageView.editMode = EditImageView.EditMode.PAINT
                     2 -> binding.editImageView.editMode = EditImageView.EditMode.MOSAIC
                     3 -> binding.editImageView.editMode = EditImageView.EditMode.BLUR
-                    4 -> binding.editImageView.editMode = EditImageView.EditMode.LINE
-                    5 -> binding.editImageView.editMode = EditImageView.EditMode.ARROW
-                    6 -> binding.editImageView.editMode = EditImageView.EditMode.RECT
-                    7 -> binding.editImageView.editMode = EditImageView.EditMode.FILLED_RECT
-                    8 -> binding.editImageView.editMode = EditImageView.EditMode.CIRCLE
-                    9 -> binding.editImageView.editMode = EditImageView.EditMode.FILLED_CIRCLE
+                    4 -> binding.editImageView.editMode = EditImageView.EditMode.TEXT
+                    5 -> binding.editImageView.editMode = EditImageView.EditMode.LINE
+                    6 -> binding.editImageView.editMode = EditImageView.EditMode.ARROW
+                    7 -> binding.editImageView.editMode = EditImageView.EditMode.RECT
+                    8 -> binding.editImageView.editMode = EditImageView.EditMode.FILLED_RECT
+                    9 -> binding.editImageView.editMode = EditImageView.EditMode.CIRCLE
+                    10 -> binding.editImageView.editMode = EditImageView.EditMode.FILLED_CIRCLE
                 }
                 toolbarActive = ToolbarActive.NONE
                 updateToolbarTints()
@@ -337,6 +339,10 @@ class EditActivity : AppCompatActivity() {
         }
         binding.btnModeBlur.setOnClickListener {
             binding.editImageView.editMode = EditImageView.EditMode.BLUR
+            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
+        }
+        binding.btnModeText.setOnClickListener {
+            binding.editImageView.editMode = EditImageView.EditMode.TEXT
             hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
         }
         binding.btnModeLine.setOnClickListener {

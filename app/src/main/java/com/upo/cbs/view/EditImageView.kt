@@ -10,9 +10,15 @@ import android.graphics.Paint.Style
 import android.graphics.PointF
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.text.InputType
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -26,6 +32,7 @@ import kotlin.math.abs
  * EditMode.CROP   – draggable 8-handle crop overlay; call applyCrop() to commit
  * EditMode.MOSAIC – drag a rectangle selection and pixelate it on release
  * EditMode.BLUR   – drag a rectangle selection and blur it on release
+ * EditMode.TEXT   – tap canvas to place text
  * EditMode.PAINT  – color paint brush applied per stroke
  *
  * Each drawing stroke (ACTION_DOWN) automatically pushes the pre-stroke bitmap to undoStack.
@@ -36,7 +43,7 @@ class EditImageView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     // ── Edit modes ────────────────────────────────────────────────────────────
-    enum class EditMode { NONE, CROP, MOSAIC, BLUR, PAINT, LINE, ARROW, RECT, FILLED_RECT, CIRCLE, FILLED_CIRCLE }
+    enum class EditMode { NONE, CROP, MOSAIC, BLUR, PAINT, TEXT, LINE, ARROW, RECT, FILLED_RECT, CIRCLE, FILLED_CIRCLE }
 
     // ── Public state ──────────────────────────────────────────────────────────
     var editMode: EditMode = EditMode.NONE
@@ -83,6 +90,16 @@ class EditImageView @JvmOverloads constructor(
     private var shapeEndBitmapY = 0f
     private var shapeDragging = false
 
+    // ── Text input state ───────────────────────────────────────────────────────
+    private var textInputActive = false
+    private var textAnchorX = 0f
+    private var textAnchorY = 0f
+    private val textBuffer = StringBuilder()
+
+    private val imm: InputMethodManager by lazy {
+        context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    }
+
     private val scaleDetector = ScaleGestureDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -112,6 +129,17 @@ class EditImageView @JvmOverloads constructor(
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
+    private val textPaint = Paint().apply {
+        isAntiAlias = true
+        color = Color.BLACK
+        style = Paint.Style.FILL
+        textAlign = Paint.Align.LEFT
+    }
+
+    init {
+        isFocusable = true
+        isFocusableInTouchMode = true
+    }
 
     // ── Public API ────────────────────────────────────────────────────────────
 
@@ -122,6 +150,24 @@ class EditImageView @JvmOverloads constructor(
     }
 
     fun getBitmap(): Bitmap? = workingBitmap
+
+    fun addTextAt(bitmapX: Float, bitmapY: Float, text: String) {
+        val bmp = workingBitmap ?: return
+        val normalizedText = text.takeIf { it.isNotBlank() } ?: return
+
+        pushUndo(bmp)
+        textPaint.color = paintColor
+        textPaint.textSize = (brushSize * 1.4f).coerceIn(20f, 240f)
+
+        val canvas = Canvas(bmp)
+        val baseline = bitmapY - textPaint.fontMetrics.ascent
+        val lines = normalizedText.split("\n")
+        val lineHeight = textPaint.fontSpacing
+        lines.forEachIndexed { index, line ->
+            canvas.drawText(line, bitmapX, baseline + index * lineHeight, textPaint)
+        }
+        invalidate()
+    }
 
     /** Snapshot current crop rect in bitmap coordinates. */
     fun getCropRectSnapshot(): RectF? {
@@ -200,11 +246,16 @@ class EditImageView @JvmOverloads constructor(
                 effectSelectionActive = false
                 effectSelectionRect.setEmpty()
             }
+            EditMode.TEXT -> {
+                strokeActive = false
+            }
             EditMode.LINE, EditMode.ARROW, EditMode.RECT, EditMode.FILLED_RECT,
             EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> {
+                finishTextInput(commit = true)
                 shapeDragging = false
             }
             else -> {
+                finishTextInput(commit = true)
                 strokeActive = false
                 effectSelectionActive = false
                 effectSelectionRect.setEmpty()
@@ -227,6 +278,9 @@ class EditImageView @JvmOverloads constructor(
             EditMode.CROP -> drawCropOverlay(canvas)
             EditMode.MOSAIC, EditMode.BLUR -> {
                 if (effectSelectionActive) drawEffectSelectionOverlay(canvas)
+            }
+            EditMode.TEXT -> {
+                if (textInputActive) drawTextPreview(canvas)
             }
             EditMode.LINE, EditMode.ARROW, EditMode.RECT, EditMode.FILLED_RECT,
             EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> {
@@ -264,6 +318,20 @@ class EditImageView @JvmOverloads constructor(
         canvas.drawRect(screenRect, effectSelectionStroke)
     }
 
+    private fun drawTextPreview(canvas: Canvas) {
+        if (textBuffer.isEmpty()) return
+        val p = bitmapToScreen(textAnchorX, textAnchorY)
+        val scale = currentScale()
+        textPaint.color = paintColor
+        textPaint.textSize = (brushSize * 1.4f * scale).coerceIn(20f, 240f)
+        val baseline = p.y - textPaint.fontMetrics.ascent
+        val lines = textBuffer.toString().split("\n")
+        val lineHeight = textPaint.fontSpacing
+        lines.forEachIndexed { index, line ->
+            canvas.drawText(line, p.x, baseline + index * lineHeight, textPaint)
+        }
+    }
+
     // ── Touch ─────────────────────────────────────────────────────────────────
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -274,10 +342,108 @@ class EditImageView @JvmOverloads constructor(
             EditMode.CROP  -> handleCrop(event)
             EditMode.MOSAIC, EditMode.BLUR -> handleEffectSelection(event)
             EditMode.PAINT -> handlePaint(event)
+            EditMode.TEXT -> handleTextPlacement(event)
             EditMode.LINE, EditMode.ARROW, EditMode.RECT, EditMode.FILLED_RECT,
             EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> handleShape(event)
         }
         return true
+    }
+
+    private fun handleTextPlacement(event: MotionEvent) {
+        if (event.action != MotionEvent.ACTION_UP) return
+        val bp = screenToBitmap(event.x, event.y)
+        if (textInputActive && textBuffer.isNotEmpty()) {
+            commitActiveText()
+        }
+        textAnchorX = bp.x
+        textAnchorY = bp.y
+        textBuffer.clear()
+        textInputActive = true
+        requestFocus()
+        imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+        invalidate()
+    }
+
+    private fun commitActiveText() {
+        val text = textBuffer.toString()
+        if (text.isBlank()) return
+        addTextAt(textAnchorX, textAnchorY, text)
+    }
+
+    private fun finishTextInput(commit: Boolean) {
+        if (!textInputActive && textBuffer.isEmpty()) return
+        if (commit) commitActiveText()
+        textBuffer.clear()
+        textInputActive = false
+        imm.hideSoftInputFromWindow(windowToken, 0)
+        invalidate()
+    }
+
+    private fun appendInputText(text: CharSequence?) {
+        if (!textInputActive) return
+        val content = text?.toString().orEmpty()
+        if (content.isEmpty()) return
+        textBuffer.append(content)
+        invalidate()
+    }
+
+    private fun deleteLastInputChar() {
+        if (!textInputActive || textBuffer.isEmpty()) return
+        textBuffer.deleteCharAt(textBuffer.length - 1)
+        invalidate()
+    }
+
+    override fun onCheckIsTextEditor(): Boolean {
+        return editMode == EditMode.TEXT
+    }
+
+    override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_DONE
+
+        return object : BaseInputConnection(this, false) {
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                appendInputText(text)
+                return true
+            }
+
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                if (beforeLength > 0) {
+                    repeat(beforeLength) { deleteLastInputChar() }
+                }
+                return true
+            }
+
+            override fun sendKeyEvent(event: KeyEvent): Boolean {
+                if (event.action != KeyEvent.ACTION_DOWN) return true
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DEL -> {
+                        deleteLastInputChar()
+                        return true
+                    }
+                    KeyEvent.KEYCODE_ENTER -> {
+                        appendInputText("\n")
+                        return true
+                    }
+                }
+                return super.sendKeyEvent(event)
+            }
+
+            override fun performEditorAction(actionCode: Int): Boolean {
+                if (actionCode == EditorInfo.IME_ACTION_DONE) {
+                    finishTextInput(commit = true)
+                    return true
+                }
+                return super.performEditorAction(actionCode)
+            }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        finishTextInput(commit = true)
+        super.onDetachedFromWindow()
     }
 
     private fun handlePan(event: MotionEvent) {

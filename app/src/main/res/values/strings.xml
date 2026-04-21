@@ -10,6 +10,7 @@
     <string name="blur">模糊</string>
     <string name="mosaic">马赛克</string>
     <string name="paint">画笔</string>
+    <string name="text">文字</string>
     <string name="line">直线</string>
     <string name="arrow">箭头</string>
     <string name="rectangle">矩形</string>
