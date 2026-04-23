@@ -472,6 +472,8 @@ class EditActivity : AppCompatActivity() {
             }
         }
 
+        binding.dimOverlay.visibility = View.VISIBLE
+
         stylePopupWindow = PopupWindow(
             popupView,
             popupWidth,
@@ -483,6 +485,7 @@ class EditActivity : AppCompatActivity() {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setOnDismissListener {
                 stylePopupWindow = null
+                binding.dimOverlay.visibility = View.GONE
                 if (toolbarActive == ToolbarActive.STYLE) {
                     toolbarActive = ToolbarActive.NONE
                     updateToolbarTints()
@@ -490,12 +493,24 @@ class EditActivity : AppCompatActivity() {
             }
             showAtLocation(binding.root, Gravity.CENTER, 0, 0)
         }
+        // PopupWindow with focusable=true adds its own system dim; remove it so only
+        // our dimOverlay is used
+        stylePopupWindow?.contentView?.rootView?.let {
+            val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
+            val decorView = it.parent as? android.view.View ?: return@let
+            (decorView.layoutParams as? android.view.WindowManager.LayoutParams)?.let { lp ->
+                lp.dimAmount = 0f
+                lp.flags = lp.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
+                wm.updateViewLayout(decorView, lp)
+            }
+        }
     }
 
     private fun dismissStylePopup() {
         stylePopupWindow?.setOnDismissListener(null)
         stylePopupWindow?.dismiss()
         stylePopupWindow = null
+        binding.dimOverlay.visibility = View.GONE
     }
 
     // ── Color swatches ────────────────────────────────────────────────────────
@@ -521,11 +536,15 @@ class EditActivity : AppCompatActivity() {
             }
             rowColors.forEach { color ->
                 val v = View(this)
-                v.background = makeSwatchDrawable(color, (size / 2f), strokeW)
+                val isSelected = color == selectedColor
+                v.background = makeSwatchDrawable(
+                    color, (size / 2f), strokeW,
+                    if (isSelected) Color.BLACK else 0xFFBBBBBB.toInt()
+                )
                 val lp = android.widget.LinearLayout.LayoutParams(size, size)
                 lp.setMargins(margin, margin, margin, margin)
                 v.layoutParams = lp
-                v.alpha = if (color == selectedColor) 1f else 0.5f
+                v.alpha = if (isSelected) 1f else 0.7f
                 v.setOnClickListener {
                     applyPaintColor(color)
                     buildPresetColorSwatches(container, currentColorPreview, popupWidthPx)
@@ -535,7 +554,7 @@ class EditActivity : AppCompatActivity() {
             container.addView(row)
         }
 
-        currentColorPreview.background = makeSwatchDrawable(selectedColor, 15f * dp, strokeW)
+        currentColorPreview.background = makeSwatchDrawable(selectedColor, 15f * dp, strokeW, Color.BLACK)
     }
 
     private fun applyPaintColor(color: Int) {
@@ -617,7 +636,7 @@ class EditActivity : AppCompatActivity() {
         val hexText = TextView(this).apply {
             setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
             textSize = 13f
-            setTextColor(Color.WHITE)
+            setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_HORIZONTAL
         }
         container.addView(hexText)
@@ -629,7 +648,7 @@ class EditActivity : AppCompatActivity() {
             }
             val tv = TextView(this).apply {
                 text = label
-                setTextColor(Color.WHITE)
+                setTextColor(Color.BLACK)
                 textSize = 12f
                 layoutParams = LinearLayout.LayoutParams((44 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
@@ -640,7 +659,7 @@ class EditActivity : AppCompatActivity() {
             }
             val valueView = TextView(this).apply {
                 text = startValue.toString()
-                setTextColor(Color.WHITE)
+                setTextColor(Color.BLACK)
                 textSize = 12f
                 gravity = Gravity.END
                 layoutParams = LinearLayout.LayoutParams((36 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -677,14 +696,20 @@ class EditActivity : AppCompatActivity() {
             .setPositiveButton(getString(R.string.apply)) { _, _ ->
                 onColorSelected(Color.rgb(red, green, blue))
             }
-            .show()
+            .create()
+            .also { dialog ->
+                // Clear before show so the system never renders its own dim layer;
+                // our dimOverlay already handles the background darkening.
+                dialog.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                dialog.show()
+            }
     }
 
-    private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float)
+    private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float, strokeColor: Int = Color.WHITE)
         : android.graphics.drawable.Drawable {
         return object : android.graphics.drawable.Drawable() {
             val fp  = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = android.graphics.Paint.Style.FILL }
-            val sp  = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE; style = android.graphics.Paint.Style.STROKE; strokeWidth = strokeW }
+            val sp  = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = strokeColor; style = android.graphics.Paint.Style.STROKE; strokeWidth = strokeW }
             override fun draw(c: android.graphics.Canvas) {
                 val cx = bounds.exactCenterX(); val cy = bounds.exactCenterY()
                 c.drawCircle(cx, cy, radius - strokeW, fp)

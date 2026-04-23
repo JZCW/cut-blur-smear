@@ -68,7 +68,7 @@ class EditImageView @JvmOverloads constructor(
     // ── Crop state ────────────────────────────────────────────────────────────
     private var cropRect = RectF()
     private var dragHandle = CropHandle.NONE
-    private val handleTouchRadius: Float = 36f * resources.displayMetrics.density
+    private val handleTouchRadius: Float = 24f * resources.displayMetrics.density
     private val minCropSizePx = 50f
 
     // ── Gesture tracking ──────────────────────────────────────────────────────
@@ -114,9 +114,9 @@ class EditImageView @JvmOverloads constructor(
     // ── Paints ────────────────────────────────────────────────────────────────
     private val dim = resources.displayMetrics.density
 
-    private val cropOverlayPaint = Paint().apply { color = 0x99000000.toInt(); style = Paint.Style.FILL }
+    private val cropOverlayPaint = Paint().apply { color = 0x55000000.toInt(); style = Paint.Style.FILL }
     private val cropBorderPaint  = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
-    private val cropGridPaint    = Paint().apply { color = 0xAAFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 0.7f * dim; isAntiAlias = true }
+    private val cropGridPaint    = Paint().apply { color = 0xAA7F7F7F.toInt(); style = Paint.Style.STROKE; strokeWidth = 0.7f * dim; isAntiAlias = true }
     private val cropHandlePaint  = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
     private val effectSelectionFill = Paint().apply { color = 0x2200BCD4; style = Style.FILL; isAntiAlias = true }
     private val effectSelectionStroke = Paint().apply { color = Color.WHITE; style = Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
@@ -313,7 +313,7 @@ class EditImageView @JvmOverloads constructor(
             canvas.drawLine(s.left + tw * i, s.top, s.left + tw * i, s.bottom, cropGridPaint)
             canvas.drawLine(s.left, s.top + th * i, s.right, s.top + th * i, cropGridPaint)
         }
-        val hr = handleTouchRadius * 0.45f
+        val hr = handleTouchRadius * 0.3f
         val cx = (s.left + s.right) / 2f; val cy = (s.top + s.bottom) / 2f
         listOf(s.left to s.top, s.right to s.top, s.left to s.bottom, s.right to s.bottom,
                cx to s.top, cx to s.bottom, s.left to cy, s.right to cy

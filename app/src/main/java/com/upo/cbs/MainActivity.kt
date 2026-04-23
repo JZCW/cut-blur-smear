@@ -53,23 +53,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applySystemBarInsets() {
-        val root = binding.root
-        val baseLeft = root.paddingLeft
-        val baseTop = root.paddingTop
-        val baseRight = root.paddingRight
-        val baseBottom = root.paddingBottom
+        val actions = binding.entryActions
+        val baseLeft = actions.paddingLeft
+        val baseTop = actions.paddingTop
+        val baseRight = actions.paddingRight
+        val baseBottom = actions.paddingBottom
 
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(actions) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(
                 baseLeft + bars.left,
-                baseTop + bars.top,
+                baseTop,
                 baseRight + bars.right,
                 baseBottom + bars.bottom
             )
             insets
         }
-        ViewCompat.requestApplyInsets(root)
+        ViewCompat.requestApplyInsets(actions)
     }
 
     private fun launchCameraWithPermission() {
