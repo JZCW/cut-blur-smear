@@ -527,7 +527,7 @@ class EditActivity : AppCompatActivity() {
     private fun iconForMode(mode: EditImageView.EditMode): Int {
         return when (mode) {
             EditImageView.EditMode.MOVE -> R.drawable.ic_move
-            EditImageView.EditMode.PAINT -> R.drawable.ic_tool
+            EditImageView.EditMode.PAINT -> R.drawable.ic_smear
             EditImageView.EditMode.MOSAIC -> R.drawable.ic_blur
             EditImageView.EditMode.BLUR -> R.drawable.ic_blur_circle
             EditImageView.EditMode.TEXT -> R.drawable.ic_text_tool
@@ -538,7 +538,7 @@ class EditActivity : AppCompatActivity() {
             EditImageView.EditMode.CIRCLE -> R.drawable.ic_shape_circle
             EditImageView.EditMode.FILLED_CIRCLE -> R.drawable.ic_shape_circle_filled
             EditImageView.EditMode.CROP -> R.drawable.ic_crop
-            EditImageView.EditMode.NONE -> R.drawable.ic_tool
+            EditImageView.EditMode.NONE -> R.drawable.ic_smear
         }
     }
 

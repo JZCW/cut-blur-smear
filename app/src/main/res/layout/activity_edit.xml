@@ -116,7 +116,7 @@
                 android:id="@+id/ivTbTool"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/ic_tool"/>
+                android:src="@drawable/ic_smear"/>
         </LinearLayout>
 
         <!-- Crop -->
