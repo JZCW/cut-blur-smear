@@ -609,6 +609,7 @@ class EditActivity : AppCompatActivity() {
 
     private fun showCustomColorDialog(onColorSelected: (Int) -> Unit) {
         val initial = customColor ?: binding.editImageView.paintColor
+        var alpha = Color.alpha(initial)
         var red = Color.red(initial)
         var green = Color.green(initial)
         var blue = Color.blue(initial)
@@ -663,9 +664,9 @@ class EditActivity : AppCompatActivity() {
                 override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
                     valueView.text = progress.toString()
                     onChanged(progress)
-                    val c = Color.rgb(red, green, blue)
+                    val c = Color.argb(alpha, red, green, blue)
                     preview.background = ColorDrawable(c)
-                    hexText.text = String.format("#%06X", 0xFFFFFF and c)
+                    hexText.text = String.format("#%08X", c)
                 }
                 override fun onStartTrackingTouch(sb: SeekBar) {}
                 override fun onStopTrackingTouch(sb: SeekBar) {}
@@ -676,20 +677,21 @@ class EditActivity : AppCompatActivity() {
             container.addView(row)
         }
 
+        addChannelRow(getString(R.string.custom_color_alpha), alpha) { alpha = it }
         addChannelRow(getString(R.string.custom_color_red), red) { red = it }
         addChannelRow(getString(R.string.custom_color_green), green) { green = it }
         addChannelRow(getString(R.string.custom_color_blue), blue) { blue = it }
 
-        val startColor = Color.rgb(red, green, blue)
+        val startColor = Color.argb(alpha, red, green, blue)
         preview.background = ColorDrawable(startColor)
-        hexText.text = String.format("#%06X", 0xFFFFFF and startColor)
+        hexText.text = String.format("#%08X", startColor)
 
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.custom_color_title))
             .setView(container)
             .setNegativeButton(getString(R.string.cancel), null)
             .setPositiveButton(getString(R.string.apply)) { _, _ ->
-                onColorSelected(Color.rgb(red, green, blue))
+                onColorSelected(Color.argb(alpha, red, green, blue))
             }
             .create()
             .also { dialog ->

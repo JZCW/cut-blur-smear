@@ -19,8 +19,11 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.text.InputType
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import android.graphics.Path
 import kotlin.math.abs
@@ -76,6 +79,12 @@ class EditImageView @JvmOverloads constructor(
     private var lastBitmapX = 0f
     private var lastBitmapY = 0f
 
+    // Paint mode: keep max per-pixel alpha within a stroke to avoid cumulative darkening.
+    private var paintStrokeMaxAlpha: IntArray? = null
+    private var paintStrokeBasePixels: IntArray? = null
+    private var paintStrokeBitmapWidth = 0
+    private var paintStrokeBitmapHeight = 0
+
     private var lastPanX = 0f
     private var lastPanY = 0f
 
@@ -120,10 +129,6 @@ class EditImageView @JvmOverloads constructor(
     private val cropHandlePaint  = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
     private val effectSelectionFill = Paint().apply { color = 0x2200BCD4; style = Style.FILL; isAntiAlias = true }
     private val effectSelectionStroke = Paint().apply { color = Color.WHITE; style = Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
-    private val paintBrush = Paint().apply {
-        style = Paint.Style.STROKE
-        strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND; isAntiAlias = true
-    }
     private val shapePaint = Paint().apply {
         isAntiAlias = true
         strokeCap = Paint.Cap.ROUND
@@ -258,6 +263,10 @@ class EditImageView @JvmOverloads constructor(
             }
             EditMode.TEXT -> {
                 strokeActive = false
+            }
+            EditMode.PAINT -> {
+                strokeActive = false
+                clearPaintStrokeState()
             }
             EditMode.LINE, EditMode.ARROW, EditMode.RECT, EditMode.FILLED_RECT,
             EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> {
@@ -458,6 +467,7 @@ class EditImageView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         finishTextInput(commit = true)
+        clearPaintStrokeState()
         super.onDetachedFromWindow()
     }
 
@@ -528,27 +538,146 @@ class EditImageView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 strokeActive = true
                 pushUndo(bmp)
+                beginPaintStroke(bmp)
                 lastBitmapX = bp.x; lastBitmapY = bp.y
-                paintBrush.color = paintColor
-                paintBrush.strokeWidth = (brushSize * 0.5f).coerceAtLeast(2f)
-                paintBrush.style = Paint.Style.STROKE
-                Canvas(bmp).drawPoint(bp.x, bp.y, paintBrush)
+                applyPaintSegmentOnce(bmp, bp.x, bp.y, bp.x, bp.y)
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
                 if (strokeActive) {
-                    paintBrush.color = paintColor
-                    paintBrush.strokeWidth = (brushSize * 0.5f).coerceAtLeast(2f)
-                    paintBrush.style = Paint.Style.STROKE
-                    Canvas(bmp).drawLine(lastBitmapX, lastBitmapY, bp.x, bp.y, paintBrush)
+                    applyPaintSegmentOnce(bmp, lastBitmapX, lastBitmapY, bp.x, bp.y)
                     lastBitmapX = bp.x; lastBitmapY = bp.y
                     invalidate()
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 strokeActive = false
+                clearPaintStrokeState()
             }
         }
+    }
+
+    private fun beginPaintStroke(bmp: Bitmap) {
+        val w = bmp.width
+        val h = bmp.height
+        val size = w * h
+
+        val alphaMap = paintStrokeMaxAlpha?.takeIf { it.size == size } ?: IntArray(size)
+        alphaMap.fill(0)
+        paintStrokeMaxAlpha = alphaMap
+
+        val basePixels = paintStrokeBasePixels?.takeIf { it.size == size } ?: IntArray(size)
+        bmp.getPixels(basePixels, 0, w, 0, 0, w, h)
+        paintStrokeBasePixels = basePixels
+
+        paintStrokeBitmapWidth = w
+        paintStrokeBitmapHeight = h
+    }
+
+    private fun clearPaintStrokeState() {
+        paintStrokeMaxAlpha = null
+        paintStrokeBasePixels = null
+        paintStrokeBitmapWidth = 0
+        paintStrokeBitmapHeight = 0
+    }
+
+    private fun applyPaintSegmentOnce(bmp: Bitmap, x0: Float, y0: Float, x1: Float, y1: Float) {
+        val alphaMap = paintStrokeMaxAlpha ?: return
+        val basePixels = paintStrokeBasePixels ?: return
+        val w = paintStrokeBitmapWidth
+        val h = paintStrokeBitmapHeight
+        if (w <= 0 || h <= 0 || w != bmp.width || h != bmp.height) return
+
+        val strokeWidth = (brushSize * 0.5f).coerceAtLeast(2f)
+        val radius = strokeWidth * 0.5f
+        val distance = dist(x0, y0, x1, y1)
+        val step = (radius * 0.35f).coerceAtLeast(0.5f)
+        val steps = max(1, ceil(distance / step).toInt())
+
+        for (i in 0..steps) {
+            val t = i.toFloat() / steps
+            val cx = x0 + (x1 - x0) * t
+            val cy = y0 + (y1 - y0) * t
+            stampBrushCircleOnce(bmp, cx, cy, radius, alphaMap, basePixels, w, h)
+        }
+    }
+
+    private fun stampBrushCircleOnce(
+        bmp: Bitmap,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        alphaMap: IntArray,
+        basePixels: IntArray,
+        w: Int,
+        h: Int
+    ) {
+        if (radius <= 0f) return
+
+        val left = floor(cx - radius - 0.5f).toInt().coerceIn(0, w - 1)
+        val right = ceil(cx + radius + 0.5f).toInt().coerceIn(0, w - 1)
+        val top = floor(cy - radius - 0.5f).toInt().coerceIn(0, h - 1)
+        val bottom = ceil(cy + radius + 0.5f).toInt().coerceIn(0, h - 1)
+        if (left > right || top > bottom) return
+
+        val feather = 0.75f
+        val rInner = (radius - feather).coerceAtLeast(0f)
+        val rInner2 = rInner * rInner
+        val rOuter = radius + feather
+        val rOuter2 = rOuter * rOuter
+
+        for (y in top..bottom) {
+            val py = y + 0.5f
+            for (x in left..right) {
+                val px = x + 0.5f
+                val dx = px - cx
+                val dy = py - cy
+                val d2 = dx * dx + dy * dy
+                if (d2 > rOuter2) continue
+
+                val idx = y * w + x
+                val coverage = if (d2 <= rInner2) {
+                    1f
+                } else {
+                    val d = sqrt(d2)
+                    ((rOuter - d) / (rOuter - rInner)).coerceIn(0f, 1f)
+                }
+                if (coverage <= 0f) continue
+
+                val srcAlpha = (Color.alpha(paintColor) * coverage).roundToInt().coerceIn(0, 255)
+                if (srcAlpha <= 0) continue
+                if (srcAlpha <= alphaMap[idx]) continue
+                alphaMap[idx] = srcAlpha
+
+                val srcColor = (paintColor and 0x00FFFFFF) or (srcAlpha shl 24)
+                bmp.setPixel(x, y, blendSrcOver(srcColor, basePixels[idx]))
+            }
+        }
+    }
+
+    private fun blendSrcOver(src: Int, dst: Int): Int {
+        val sa = Color.alpha(src) / 255f
+        val da = Color.alpha(dst) / 255f
+        val outA = sa + da * (1f - sa)
+        if (outA <= 0f) return 0
+
+        val sr = Color.red(src) / 255f
+        val sg = Color.green(src) / 255f
+        val sb = Color.blue(src) / 255f
+        val dr = Color.red(dst) / 255f
+        val dg = Color.green(dst) / 255f
+        val db = Color.blue(dst) / 255f
+
+        val outR = (sr * sa + dr * da * (1f - sa)) / outA
+        val outG = (sg * sa + dg * da * (1f - sa)) / outA
+        val outB = (sb * sa + db * da * (1f - sa)) / outA
+
+        return Color.argb(
+            (outA * 255f).roundToInt().coerceIn(0, 255),
+            (outR * 255f).roundToInt().coerceIn(0, 255),
+            (outG * 255f).roundToInt().coerceIn(0, 255),
+            (outB * 255f).roundToInt().coerceIn(0, 255)
+        )
     }
 
     // ── Crop helpers ──────────────────────────────────────────────────────────
