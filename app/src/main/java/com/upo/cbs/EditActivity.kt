@@ -192,7 +192,6 @@ class EditActivity : AppCompatActivity() {
     // ── Title bar ─────────────────────────────────────────────────────────────
 
     private fun setupTitleBar() {
-        binding.btnBack.setOnClickListener { confirmLeave() }
         binding.btnSave.setOnClickListener { saveToGallery() }
         binding.btnShare.setOnClickListener { shareImage() }
     }

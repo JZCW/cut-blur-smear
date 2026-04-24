@@ -7,7 +7,7 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <!-- App UI colors -->
-    <color name="bg_dark">#5D5D5D</color>
+    <color name="bg_dark">#333333</color>
     <color name="toolbar_bg">@color/bg_dark</color>
     <color name="tool_normal_tint">@color/theme_primary_light</color>
 </resources>
