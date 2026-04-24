@@ -28,7 +28,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.isVisible
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -91,7 +90,6 @@ class EditActivity : AppCompatActivity() {
         loadImage()
         restoreLastPaintColor()
         setupToolbar()
-        setupSubPanels()
         setupTitleBar()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -231,7 +229,6 @@ class EditActivity : AppCompatActivity() {
             return
         }
 
-        hideAllPanels()
         toolbarActive = ToolbarActive.STYLE
         showStylePopup()
         updateToolbarTints()
@@ -246,7 +243,6 @@ class EditActivity : AppCompatActivity() {
         }
 
         dismissStylePopup()
-        hideAllPanels()
         toolbarActive = ToolbarActive.TOOL
         updateToolbarTints()
         showToolDropdown()
@@ -304,10 +300,6 @@ class EditActivity : AppCompatActivity() {
         toolPopupMenu = null
     }
 
-    private fun hideAllPanels() {
-        binding.panelTool.visibility  = View.GONE
-    }
-
     private fun updateToolbarTints() {
         val activeAlpha  = 1f
         val inactiveAlpha = 0.4f
@@ -327,7 +319,6 @@ class EditActivity : AppCompatActivity() {
     private fun openCropActivity() {
         dismissStylePopup()
         dismissToolDropdown()
-        hideAllPanels()
         toolbarActive = ToolbarActive.NONE
         updateToolbarTints()
 
@@ -353,53 +344,6 @@ class EditActivity : AppCompatActivity() {
         } catch (_: Exception) {
             null
         }
-    }
-
-    // ── Sub-panels ────────────────────────────────────────────────────────────
-
-    private fun setupSubPanels() {
-        // Tool panel: mode selection
-        binding.btnModePaint.setOnClickListener {
-            setEditMode(EditImageView.EditMode.PAINT)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeMosaic.setOnClickListener {
-            setEditMode(EditImageView.EditMode.MOSAIC)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeBlur.setOnClickListener {
-            setEditMode(EditImageView.EditMode.BLUR)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeText.setOnClickListener {
-            setEditMode(EditImageView.EditMode.TEXT)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeLine.setOnClickListener {
-            setEditMode(EditImageView.EditMode.LINE)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeArrow.setOnClickListener {
-            setEditMode(EditImageView.EditMode.ARROW)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeRect.setOnClickListener {
-            setEditMode(EditImageView.EditMode.RECT)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeFilledRect.setOnClickListener {
-            setEditMode(EditImageView.EditMode.FILLED_RECT)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeCircle.setOnClickListener {
-            setEditMode(EditImageView.EditMode.CIRCLE)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-        binding.btnModeFilledCircle.setOnClickListener {
-            setEditMode(EditImageView.EditMode.FILLED_CIRCLE)
-            hideAllPanels(); toolbarActive = ToolbarActive.NONE; updateToolbarTints()
-        }
-
     }
 
     // ── Style popup ───────────────────────────────────────────────────────────
