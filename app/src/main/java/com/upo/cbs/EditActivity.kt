@@ -757,6 +757,11 @@ class EditActivity : AppCompatActivity() {
     // ── Save / Share ──────────────────────────────────────────────────────────
 
     private fun saveToGallery() {
+        if (!binding.editImageView.isModified) {
+            Toast.makeText(this, getString(R.string.no_changes_to_save), Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val bmp = binding.editImageView.getBitmap() ?: run {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
             return
