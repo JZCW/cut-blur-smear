@@ -9,10 +9,14 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.Editable
+import android.text.InputFilter
+import android.text.TextWatcher
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -629,15 +633,54 @@ class EditActivity : AppCompatActivity() {
         }
         container.addView(preview)
 
-        val hexText = TextView(this).apply {
+        val hexRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL
             setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+        }
+
+        val hexPrefix = TextView(this).apply {
+            text = "#"
+            textSize = 13f
+            setTextColor(Color.BLACK)
+            setPadding(0, 0, (4 * density).toInt(), 0)
+        }
+
+        val hexInput = EditText(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             textSize = 13f
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_HORIZONTAL
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            filters = arrayOf(InputFilter.LengthFilter(8))
+            hint = getString(R.string.custom_color_input_hint)
+            setEms(8)
         }
-        container.addView(hexText)
 
-        fun addChannelRow(label: String, startValue: Int, onChanged: (Int) -> Unit) {
+        hexRow.addView(hexPrefix)
+        hexRow.addView(hexInput)
+        container.addView(hexRow)
+
+        var syncingFromInput = false
+        var syncingFromSliders = false
+
+        fun currentColor() = Color.argb(alpha, red, green, blue)
+
+        fun updatePreviewAndInput() {
+            val c = currentColor()
+            preview.background = ColorDrawable(c)
+            val hex = String.format("%08X", c)
+            syncingFromSliders = true
+            hexInput.setText(hex)
+            hexInput.setSelection(hex.length)
+            syncingFromSliders = false
+            hexInput.error = null
+        }
+
+        fun addChannelRow(label: String, startValue: Int, onChanged: (Int) -> Unit): SeekBar {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -664,9 +707,9 @@ class EditActivity : AppCompatActivity() {
                 override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
                     valueView.text = progress.toString()
                     onChanged(progress)
-                    val c = Color.argb(alpha, red, green, blue)
-                    preview.background = ColorDrawable(c)
-                    hexText.text = String.format("#%08X", c)
+                    if (!syncingFromInput) {
+                        updatePreviewAndInput()
+                    }
                 }
                 override fun onStartTrackingTouch(sb: SeekBar) {}
                 override fun onStopTrackingTouch(sb: SeekBar) {}
@@ -675,16 +718,65 @@ class EditActivity : AppCompatActivity() {
             row.addView(seek)
             row.addView(valueView)
             container.addView(row)
+            return seek
         }
 
-        addChannelRow(getString(R.string.custom_color_alpha), alpha) { alpha = it }
-        addChannelRow(getString(R.string.custom_color_red), red) { red = it }
-        addChannelRow(getString(R.string.custom_color_green), green) { green = it }
-        addChannelRow(getString(R.string.custom_color_blue), blue) { blue = it }
+        val alphaSeek = addChannelRow(getString(R.string.custom_color_alpha), alpha) { alpha = it }
+        val redSeek = addChannelRow(getString(R.string.custom_color_red), red) { red = it }
+        val greenSeek = addChannelRow(getString(R.string.custom_color_green), green) { green = it }
+        val blueSeek = addChannelRow(getString(R.string.custom_color_blue), blue) { blue = it }
 
-        val startColor = Color.argb(alpha, red, green, blue)
-        preview.background = ColorDrawable(startColor)
-        hexText.text = String.format("#%08X", startColor)
+        fun parseArgbFromInput(raw: String): Int? {
+            val normalized = raw.trim().removePrefix("#")
+            return when (normalized.length) {
+                6 -> normalized.toLongOrNull(16)?.let { v ->
+                    val r = ((v shr 16) and 0xFF).toInt()
+                    val g = ((v shr 8) and 0xFF).toInt()
+                    val b = (v and 0xFF).toInt()
+                    Color.argb(255, r, g, b)
+                }
+                8 -> normalized.toLongOrNull(16)?.toInt()
+                else -> null
+            }
+        }
+
+        hexInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (syncingFromSliders) return
+                val raw = s?.toString().orEmpty()
+                if (raw.isBlank()) {
+                    hexInput.error = null
+                    return
+                }
+                val parsed = parseArgbFromInput(raw)
+                if (parsed == null) {
+                    val normalized = raw.trim().removePrefix("#")
+                    if (normalized.length == 6 || normalized.length == 8) {
+                        hexInput.error = getString(R.string.custom_color_input_error)
+                    } else {
+                        hexInput.error = null
+                    }
+                    return
+                }
+
+                syncingFromInput = true
+                alpha = Color.alpha(parsed)
+                red = Color.red(parsed)
+                green = Color.green(parsed)
+                blue = Color.blue(parsed)
+                alphaSeek.progress = alpha
+                redSeek.progress = red
+                greenSeek.progress = green
+                blueSeek.progress = blue
+                preview.background = ColorDrawable(currentColor())
+                hexInput.error = null
+                syncingFromInput = false
+            }
+        })
+
+        updatePreviewAndInput()
 
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.custom_color_title))

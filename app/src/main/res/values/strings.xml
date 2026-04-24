@@ -38,6 +38,8 @@
     <string name="custom_color_red">红</string>
     <string name="custom_color_green">绿</string>
     <string name="custom_color_blue">蓝</string>
+    <string name="custom_color_input_hint">AARRGGBB 或 RRGGBB</string>
+    <string name="custom_color_input_error">颜色格式无效</string>
     <string name="preset_colors">颜色</string>
     <string name="unsaved_changes_title">未保存的更改</string>
     <string name="unsaved_changes_message">图片已编辑但尚未保存，确定要离开吗？</string>
