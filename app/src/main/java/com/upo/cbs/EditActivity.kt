@@ -410,7 +410,6 @@ class EditActivity : AppCompatActivity() {
         val tvBrushSizeStart = popupView.findViewById<TextView>(R.id.tvBrushSizeStart)
         val tvBrushSizeEnd = popupView.findViewById<TextView>(R.id.tvBrushSizeEnd)
         val seekBrushSize = popupView.findViewById<SeekBar>(R.id.seekBrushSizePopup)
-        val btnCustomColor = popupView.findViewById<TextView>(R.id.btnCustomColor)
 
         val mode = binding.editImageView.editMode
         val isBlurLikeMode = mode == EditImageView.EditMode.MOSAIC || mode == EditImageView.EditMode.BLUR
@@ -422,7 +421,6 @@ class EditActivity : AppCompatActivity() {
         tvPresetColors.visibility = if (showColorSelector) View.VISIBLE else View.GONE
         colorWrapContainer.visibility = if (showColorSelector) View.VISIBLE else View.GONE
         currentColorRow.visibility = if (showColorSelector) View.VISIBLE else View.GONE
-        btnCustomColor.visibility = if (showColorSelector) View.VISIBLE else View.GONE
 
         brushSizeRow.visibility = if (showSizeSlider) View.VISIBLE else View.GONE
         if (showSizeSlider) {
@@ -465,10 +463,6 @@ class EditActivity : AppCompatActivity() {
             currentColorPreview.setOnLongClickListener {
                 openCustomColorPicker()
                 true
-            }
-
-            btnCustomColor.setOnClickListener {
-                openCustomColorPicker()
             }
         }
 
@@ -522,12 +516,13 @@ class EditActivity : AppCompatActivity() {
     ) {
         container.removeAllViews()
         val dp = resources.displayMetrics.density
-        val size = (36 * dp).toInt()
-        val margin = (6 * dp).toInt()
+        val padding = (12 * dp).toInt()
+        val size = (48 * dp).toInt()
+        val margin = (12 * dp).toInt()
         val strokeW = (2 * dp)
         val selectedColor = binding.editImageView.paintColor
         val itemWidth = size + margin * 2
-        val maxColumns = (popupWidthPx / itemWidth).coerceAtLeast(1)
+        val maxColumns = ((popupWidthPx - padding) / itemWidth).coerceAtLeast(1)
 
         PALETTE.chunked(maxColumns).forEach { rowColors ->
             val row = LinearLayout(this).apply {
@@ -554,7 +549,7 @@ class EditActivity : AppCompatActivity() {
             container.addView(row)
         }
 
-        currentColorPreview.background = makeSwatchDrawable(selectedColor, 15f * dp, strokeW, Color.BLACK)
+        currentColorPreview.background = makeSwatchDrawable(selectedColor, 24f * dp, strokeW, 0xFFBBBBBB.toInt())
     }
 
     private fun applyPaintColor(color: Int) {

@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:text="@string/preset_colors"
         android:textColor="@android:color/black"
-        android:textSize="12sp" />
+        android:textSize="20sp" />
 
     <LinearLayout
         android:id="@+id/colorSwatchWrapContainer"
@@ -33,15 +33,15 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/current_color"
+            android:text="@string/custom_color"
             android:textColor="@android:color/black"
-            android:textSize="12sp" />
+            android:textSize="16sp" />
 
         <View
             android:id="@+id/currentColorPreview"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_marginStart="10dp" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="18dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -56,10 +56,10 @@
             android:id="@+id/tvBrushSizeStart"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingEnd="8dp"
+            android:paddingEnd="4dp"
             android:text="@string/brush_small"
             android:textColor="@android:color/black"
-            android:textSize="12sp" />
+            android:textSize="16sp" />
 
         <SeekBar
             android:id="@+id/seekBrushSizePopup"
@@ -67,30 +67,16 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:max="100"
-            android:progress="30" />
+            android:progress="10" />
 
         <TextView
             android:id="@+id/tvBrushSizeEnd"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingStart="8dp"
+            android:paddingStart="4dp"
             android:text="@string/brush_large"
             android:textColor="@android:color/black"
-            android:textSize="12sp" />
+            android:textSize="16sp" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/btnCustomColor"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:paddingStart="12dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="8dp"
-        android:text="@string/custom_color"
-        android:textColor="@android:color/black"
-        android:textSize="13sp"
-        android:background="?attr/selectableItemBackgroundBorderless" />
 
 </LinearLayout>

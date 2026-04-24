@@ -53,7 +53,7 @@ class EditImageView @JvmOverloads constructor(
             invalidate()
         }
 
-    var brushSize: Float = 60f       // shared style value for mosaic intensity, blur strength and paint/shape stroke size
+    var brushSize: Float = 40f       // shared style value for mosaic intensity, blur strength and paint/shape stroke size
     var paintColor: Int = Color.BLACK
 
     // ── Internal state ────────────────────────────────────────────────────────
