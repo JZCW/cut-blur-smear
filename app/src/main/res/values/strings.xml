@@ -34,10 +34,10 @@
     <string name="move">移动</string>
     <string name="custom_color">自定义</string>
     <string name="custom_color_title">自定义颜色</string>
-    <string name="custom_color_alpha">透明</string>
-    <string name="custom_color_red">红</string>
-    <string name="custom_color_green">绿</string>
-    <string name="custom_color_blue">蓝</string>
+    <string name="custom_color_alpha">A</string>
+    <string name="custom_color_red">R</string>
+    <string name="custom_color_green">G</string>
+    <string name="custom_color_blue">B</string>
     <string name="custom_color_input_hint">AARRGGBB 或 RRGGBB</string>
     <string name="custom_color_input_error">颜色格式无效</string>
     <string name="preset_colors">颜色</string>

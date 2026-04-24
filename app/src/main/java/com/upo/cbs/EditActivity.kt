@@ -641,7 +641,7 @@ class EditActivity : AppCompatActivity() {
 
         val hexPrefix = TextView(this).apply {
             text = "#"
-            textSize = 13f
+            textSize = 18f
             setTextColor(Color.BLACK)
             setPadding(0, 0, (4 * density).toInt(), 0)
         }
@@ -651,7 +651,7 @@ class EditActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            textSize = 13f
+            textSize = 18f
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_HORIZONTAL
             inputType = android.text.InputType.TYPE_CLASS_TEXT
@@ -688,8 +688,8 @@ class EditActivity : AppCompatActivity() {
             val tv = TextView(this).apply {
                 text = label
                 setTextColor(Color.BLACK)
-                textSize = 12f
-                layoutParams = LinearLayout.LayoutParams((44 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                textSize = 16f
+                layoutParams = LinearLayout.LayoutParams((12 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             val seek = SeekBar(this).apply {
                 max = 255
@@ -699,9 +699,9 @@ class EditActivity : AppCompatActivity() {
             val valueView = TextView(this).apply {
                 text = startValue.toString()
                 setTextColor(Color.BLACK)
-                textSize = 12f
+                textSize = 16f
                 gravity = Gravity.END
-                layoutParams = LinearLayout.LayoutParams((36 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                layoutParams = LinearLayout.LayoutParams((32 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
