@@ -343,6 +343,7 @@ class EditActivity : AppCompatActivity() {
             putExtra(CropActivity.EXTRA_IMAGE_URI, imageUri)
         }
         cropLauncher.launch(intent)
+        overridePendingTransition(R.anim.crop_popup_enter, 0)
     }
 
     private fun writeBitmapToCache(bitmap: Bitmap, prefix: String): Uri? {

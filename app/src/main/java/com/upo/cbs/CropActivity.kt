@@ -27,6 +27,11 @@ class CropActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityCropBinding
 
+    override fun finish() {
+        super.finish()
+        overridePendingTransition(0, R.anim.crop_popup_exit)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
