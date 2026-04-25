@@ -61,9 +61,9 @@ class EditActivity : AppCompatActivity() {
         private const val STYLE_POPUP_MAX_WIDTH_RATIO = 0.86f
 
         private val PALETTE = listOf(
-            Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
-            0xFFFF9800.toInt(), 0xFFE91E63.toInt(), 0xFF9C27B0.toInt(),
-            0xFF00BCD4.toInt(), Color.YELLOW
+            0xFF000000.toInt(), 0xFFECEFF1.toInt(), 0xFFFF3D00.toInt(), 0xFF8E24AA.toInt(), 0xFFFF9800.toInt(),
+            0xFF00C853.toInt(), 0xFF0000FF.toInt(), 0xFFFF0000.toInt(), 0xFFE91E63.toInt(), 0xFFFFFF00.toInt(),
+            0x7D000000.toInt(), 0x93493FFF.toInt(), 0x8500BCD4.toInt(), 0x7DFF40F9.toInt(), 0x6AFFFF00.toInt(),
         )
     }
 
@@ -578,7 +578,7 @@ class EditActivity : AppCompatActivity() {
         val size = resources.getDimensionPixelSize(R.dimen.edit_toolbar_icon_size)
         val radius = size / 2f
         val strokeWidthPx = resources.getDimension(R.dimen.swatch_stroke_width)
-        binding.ivTbStyle.setImageDrawable(makeSwatchDrawable(color, radius, strokeWidthPx, Color.WHITE))
+        binding.ivTbStyle.setImageDrawable(makeSwatchDrawable(color, radius, strokeWidthPx, Color.WHITE, 4f))
         binding.ivTbStyle.scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
@@ -631,7 +631,6 @@ class EditActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             inputType = android.text.InputType.TYPE_CLASS_TEXT
             filters = arrayOf(InputFilter.LengthFilter(8))
-            hint = getString(R.string.custom_color_input_hint)
             setEms(8)
         }
 
@@ -769,7 +768,7 @@ class EditActivity : AppCompatActivity() {
             }
     }
 
-    private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float, strokeColor: Int = Color.WHITE)
+    private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float, strokeColor: Int = Color.WHITE, cellSize: Float = 8f)
         : android.graphics.drawable.Drawable {
         return object : android.graphics.drawable.Drawable() {
             private val checkerLight = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -799,7 +798,7 @@ class EditActivity : AppCompatActivity() {
                 val right = cx + fillRadius
                 val bottom = cy + fillRadius
 
-                val cell = (resources.displayMetrics.density * 6f).coerceAtLeast(2f)
+                val cell = (resources.displayMetrics.density * cellSize).coerceAtLeast(2f)
                 val clipPath = android.graphics.Path().apply {
                     addCircle(cx, cy, fillRadius, android.graphics.Path.Direction.CW)
                 }

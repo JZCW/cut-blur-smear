@@ -42,7 +42,6 @@
             android:layout_marginStart="@dimen/entry_button_margin"
             android:layout_marginEnd="@dimen/entry_button_margin"
             android:background="@drawable/btn_gallery_selector"
-            android:contentDescription="@string/from_gallery"
             android:padding="0dp" />
 
         <androidx.appcompat.widget.AppCompatImageButton
@@ -52,7 +51,6 @@
             android:layout_marginStart="@dimen/entry_button_margin"
             android:layout_marginEnd="@dimen/entry_button_margin"
             android:background="@drawable/btn_camera_selector"
-            android:contentDescription="@string/from_camera"
             android:padding="0dp" />
 
         <androidx.appcompat.widget.AppCompatImageButton
@@ -62,7 +60,6 @@
             android:layout_marginStart="@dimen/entry_button_margin"
             android:layout_marginEnd="@dimen/entry_button_margin"
             android:background="@drawable/btn_canvas_selector"
-            android:contentDescription="@string/white_canvas"
             android:padding="0dp" />
     </LinearLayout>
 

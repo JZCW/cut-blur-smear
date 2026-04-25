@@ -1,8 +1,5 @@
 <resources>
     <string name="app_name">剪码涂</string>
-    <string name="from_gallery">从相册选择</string>
-    <string name="from_camera">拍照</string>
-    <string name="white_canvas">白色画布</string>
     <string name="save">保存</string>
     <string name="share">分享</string>
     <string name="settings">设置</string>
@@ -38,7 +35,6 @@
     <string name="custom_color_red">R</string>
     <string name="custom_color_green">G</string>
     <string name="custom_color_blue">B</string>
-    <string name="custom_color_input_hint">AARRGGBB 或 RRGGBB</string>
     <string name="custom_color_input_error">颜色格式无效</string>
     <string name="preset_colors">颜色</string>
     <string name="unsaved_changes_title">未保存的更改</string>
@@ -59,5 +55,5 @@
     <string name="settings_author_title">作者</string>
     <string name="settings_author_value">JZCW</string>
     <string name="settings_credits_title">致谢</string>
-    <string name="settings_credits_value">感谢原作者 consoar。\n本应用是为新版本Android的重新实现。</string>
+    <string name="settings_credits_value">感谢原作者 consoar\n本应用是适配新版本Android的重新实现</string>
 </resources>
