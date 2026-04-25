@@ -84,7 +84,7 @@ class CropActivity : AppCompatActivity() {
     private fun loadImageForCrop() {
         val uri = intent.getParcelableExtra<Uri>(EXTRA_IMAGE_URI)
         if (uri == null) {
-            Toast.makeText(this, "无法加载图片", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -92,7 +92,7 @@ class CropActivity : AppCompatActivity() {
             contentResolver.openInputStream(uri)?.use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream)
                 if (bmp == null) {
-                    Toast.makeText(this, "无法加载图片", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
                     finish()
                     return
                 }
@@ -100,14 +100,14 @@ class CropActivity : AppCompatActivity() {
                 binding.editImageView.editMode = EditImageView.EditMode.CROP
             }
         } catch (_: Exception) {
-            Toast.makeText(this, "无法加载图片", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
             finish()
         }
     }
 
     private fun confirmCrop() {
         val cropRect = binding.editImageView.getCropRectSnapshot() ?: run {
-            Toast.makeText(this, "裁剪失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.crop_failed), Toast.LENGTH_SHORT).show()
             return
         }
         val data = Intent()

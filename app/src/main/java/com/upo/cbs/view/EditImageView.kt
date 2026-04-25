@@ -48,6 +48,37 @@ class EditImageView @JvmOverloads constructor(
     // ── Edit modes ────────────────────────────────────────────────────────────
     enum class EditMode { MOVE, NONE, CROP, MOSAIC, BLUR, PAINT, TEXT, LINE, ARROW, RECT, FILLED_RECT, CIRCLE, FILLED_CIRCLE }
 
+    companion object {
+        // Undo/redo history depth
+        private const val MAX_UNDO_STACK_DEPTH = 20
+
+        // Crop overlay
+        private const val CROP_HANDLE_TOUCH_RADIUS_DP = 24f
+        private const val MIN_CROP_SIZE_PX = 50f
+
+        // Paint brush stroke
+        private const val STROKE_WIDTH_FACTOR = 0.5f   // strokeWidth = brushSize * STROKE_WIDTH_FACTOR
+        private const val STROKE_STEP_FACTOR  = 0.35f  // step = radius * STROKE_STEP_FACTOR
+        private const val STROKE_MIN_PX       = 2f
+        private const val BRUSH_FEATHER       = 0.75f  // feather zone around brush edge
+
+        // Text tool
+        private const val TEXT_SIZE_SCALE = 1.4f  // textSize = brushSize * TEXT_SIZE_SCALE
+        private const val TEXT_SIZE_MIN_PX = 20f
+        private const val TEXT_SIZE_MAX_PX = 240f
+
+        // Arrow head proportions relative to stroke width
+        private const val ARROW_HEAD_LENGTH_FACTOR = 5f
+        private const val ARROW_HEAD_WIDTH_FACTOR  = 2.5f
+
+        // Mosaic pixelate block size: max(MOSAIC_BLOCK_MIN, brushSize / MOSAIC_BLOCK_DIVISOR)
+        private const val MOSAIC_BLOCK_DIVISOR = 6f
+        private const val MOSAIC_BLOCK_MIN     = 4
+
+        // Gaussian blur: shrink region to 1/BLUR_SCALE_FACTOR then scale back up
+        private const val BLUR_SCALE_FACTOR = 10
+    }
+
     // ── Public state ──────────────────────────────────────────────────────────
     var editMode: EditMode = EditMode.NONE
         set(value) {
@@ -63,7 +94,7 @@ class EditImageView @JvmOverloads constructor(
     private var workingBitmap: Bitmap? = null
     private val undoStack = ArrayDeque<Bitmap>()
     private val redoStack = ArrayDeque<Bitmap>()
-    private val maxStackDepth = 20
+    private val maxStackDepth = MAX_UNDO_STACK_DEPTH
 
     private val imageMatrix = Matrix()
     private val imageMatrixInverse = Matrix()
@@ -71,8 +102,8 @@ class EditImageView @JvmOverloads constructor(
     // ── Crop state ────────────────────────────────────────────────────────────
     private var cropRect = RectF()
     private var dragHandle = CropHandle.NONE
-    private val handleTouchRadius: Float = 24f * resources.displayMetrics.density
-    private val minCropSizePx = 50f
+    private val handleTouchRadius: Float = CROP_HANDLE_TOUCH_RADIUS_DP * resources.displayMetrics.density
+    private val minCropSizePx = MIN_CROP_SIZE_PX
 
     // ── Gesture tracking ──────────────────────────────────────────────────────
     private var strokeActive = false   // true between ACTION_DOWN and ACTION_UP
@@ -162,7 +193,7 @@ class EditImageView @JvmOverloads constructor(
 
         pushUndo(bmp)
         textPaint.color = paintColor
-        textPaint.textSize = (brushSize * 1.4f).coerceIn(20f, 240f)
+        textPaint.textSize = (brushSize * TEXT_SIZE_SCALE).coerceIn(TEXT_SIZE_MIN_PX, TEXT_SIZE_MAX_PX)
 
         val canvas = Canvas(bmp)
         val baseline = bitmapY - textPaint.fontMetrics.ascent
@@ -225,9 +256,6 @@ class EditImageView @JvmOverloads constructor(
         workingBitmap = redoStack.removeLast()
         post { initMatrix(); invalidate() }
     }
-
-    fun canUndo(): Boolean = undoStack.isNotEmpty()
-    fun canRedo(): Boolean = redoStack.isNotEmpty()
 
     /** True if the bitmap has been edited since the last [markSaved] call. */
     var isModified: Boolean = false
@@ -342,7 +370,7 @@ class EditImageView @JvmOverloads constructor(
         val p = bitmapToScreen(textAnchorX, textAnchorY)
         val scale = currentScale()
         textPaint.color = paintColor
-        textPaint.textSize = (brushSize * 1.4f * scale).coerceIn(20f, 240f)
+        textPaint.textSize = (brushSize * TEXT_SIZE_SCALE * scale).coerceIn(TEXT_SIZE_MIN_PX, TEXT_SIZE_MAX_PX)
         val baseline = p.y - textPaint.fontMetrics.ascent
         val lines = textBuffer.toString().split("\n")
         val lineHeight = textPaint.fontSpacing
@@ -588,10 +616,10 @@ class EditImageView @JvmOverloads constructor(
         val h = paintStrokeBitmapHeight
         if (w <= 0 || h <= 0 || w != bmp.width || h != bmp.height) return
 
-        val strokeWidth = (brushSize * 0.5f).coerceAtLeast(2f)
+        val strokeWidth = (brushSize * STROKE_WIDTH_FACTOR).coerceAtLeast(STROKE_MIN_PX)
         val radius = strokeWidth * 0.5f
         val distance = dist(x0, y0, x1, y1)
-        val step = (radius * 0.35f).coerceAtLeast(0.5f)
+        val step = (radius * STROKE_STEP_FACTOR).coerceAtLeast(0.5f)
         val steps = max(1, ceil(distance / step).toInt())
 
         for (i in 0..steps) {
@@ -620,7 +648,7 @@ class EditImageView @JvmOverloads constructor(
         val bottom = ceil(cy + radius + 0.5f).toInt().coerceIn(0, h - 1)
         if (left > right || top > bottom) return
 
-        val feather = 0.75f
+        val feather = BRUSH_FEATHER
         val rInner = (radius - feather).coerceAtLeast(0f)
         val rInner2 = rInner * rInner
         val rOuter = radius + feather
@@ -741,7 +769,7 @@ class EditImageView @JvmOverloads constructor(
 
         pushUndo(bmp)
         when (editMode) {
-            EditMode.MOSAIC -> pixelateRegion(bmp, left, top, width, height, max(4, (brushSize / 6f).toInt()))
+            EditMode.MOSAIC -> pixelateRegion(bmp, left, top, width, height, max(MOSAIC_BLOCK_MIN, (brushSize / MOSAIC_BLOCK_DIVISOR).toInt()))
             EditMode.BLUR -> gaussianBlurRegion(bmp, left, top, width, height)
             else -> Unit
         }
@@ -764,7 +792,7 @@ class EditImageView @JvmOverloads constructor(
     private fun gaussianBlurRegion(bmp: Bitmap, x: Int, y: Int, w: Int, h: Int) {
         if (w < 4 || h < 4) return
         val region = Bitmap.createBitmap(bmp, x, y, w, h)
-        val factor = 10
+        val factor = BLUR_SCALE_FACTOR
         val sw = maxOf(1, w / factor); val sh = maxOf(1, h / factor)
         val small   = Bitmap.createScaledBitmap(region, sw, sh, true)
         val blurred = Bitmap.createScaledBitmap(small, w, h, true)
@@ -839,13 +867,13 @@ class EditImageView @JvmOverloads constructor(
         val start = bitmapToScreen(shapeStartBitmapX, shapeStartBitmapY)
         val end   = bitmapToScreen(shapeEndBitmapX,   shapeEndBitmapY)
         val scale = currentScale()
-        val sw = (brushSize * 0.5f * scale).coerceAtLeast(2f)
+        val sw = (brushSize * STROKE_WIDTH_FACTOR * scale).coerceAtLeast(STROKE_MIN_PX)
         configShapePaint(sw)
         drawShapeOnCanvas(canvas, start.x, start.y, end.x, end.y, sw)
     }
 
     private fun commitShape(bmp: Bitmap) {
-        val sw = (brushSize * 0.5f).coerceAtLeast(2f)
+        val sw = (brushSize * STROKE_WIDTH_FACTOR).coerceAtLeast(STROKE_MIN_PX)
         configShapePaint(sw)
         drawShapeOnCanvas(
             Canvas(bmp),
@@ -876,7 +904,7 @@ class EditImageView @JvmOverloads constructor(
                 val len = sqrt(dx * dx + dy * dy)
                 if (len >= 1f) {
                     val ux = dx / len; val uy = dy / len
-                    val headLen = sw * 5f
+                    val headLen = sw * ARROW_HEAD_LENGTH_FACTOR
                     val lineEndX = x1 - ux * headLen
                     val lineEndY = y1 - uy * headLen
                     shapePaint.style = Paint.Style.STROKE
@@ -914,8 +942,8 @@ class EditImageView @JvmOverloads constructor(
         val len = sqrt(dx * dx + dy * dy)
         if (len < 1f) return
         val ux = dx / len; val uy = dy / len
-        val headLen   = sw * 5f
-        val headWidth = sw * 2.5f
+        val headLen   = sw * ARROW_HEAD_LENGTH_FACTOR
+        val headWidth = sw * ARROW_HEAD_WIDTH_FACTOR
         val ax = x1 - ux * headLen; val ay = y1 - uy * headLen
         val px = -uy * headWidth;   val py =  ux * headWidth
         val path = Path()

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ── Shared title bar (edit / crop / settings) ─────────────────── -->
+    <dimen name="title_bar_height">56dp</dimen>
+    <dimen name="title_bar_button_width">56dp</dimen>
+    <dimen name="title_bar_icon_padding">16dp</dimen>
+    <dimen name="title_bar_text_size">18sp</dimen>
+
+    <!-- ── Edit screen bottom toolbar ───────────────────────────────── -->
+    <dimen name="edit_toolbar_height">64dp</dimen>
+    <dimen name="edit_toolbar_icon_size">24dp</dimen>
+
+    <!-- ── Main screen entry buttons ────────────────────────────────── -->
+    <dimen name="entry_button_size">96dp</dimen>
+    <dimen name="entry_button_margin">16dp</dimen>
+
+    <!-- ── Crop screen confirm button ───────────────────────────────── -->
+    <dimen name="crop_confirm_padding_h">20dp</dimen>
+    <dimen name="crop_confirm_text_size">16sp</dimen>
+
+    <!-- ── Settings screen ──────────────────────────────────────────── -->
+    <dimen name="settings_back_button_size">48dp</dimen>
+    <dimen name="settings_back_button_padding">12dp</dimen>
+    <dimen name="settings_section_padding_top">20dp</dimen>
+    <dimen name="settings_section_padding_bottom">6dp</dimen>
+    <dimen name="settings_section_text_size">12sp</dimen>
+    <dimen name="settings_item_padding_h">16dp</dimen>
+    <dimen name="settings_item_padding_v">14dp</dimen>
+    <dimen name="settings_item_title_text_size">16sp</dimen>
+    <dimen name="settings_item_value_text_size">13sp</dimen>
+    <dimen name="settings_item_min_height">52dp</dimen>
+    <dimen name="settings_value_margin_top">6dp</dimen>
+    <dimen name="settings_line_spacing_extra">2dp</dimen>
+    <dimen name="settings_divider_height">1dp</dimen>
+    <dimen name="settings_divider_indent">16dp</dimen>
+
+    <!-- ── Style popup + swatch grid (layout and Kotlin code unified) ── -->
+    <dimen name="style_popup_max_width">360dp</dimen>
+    <dimen name="popup_outer_padding">12dp</dimen>
+    <dimen name="popup_section_padding_top">4dp</dimen>
+    <dimen name="popup_preset_text_size">20sp</dimen>
+    <dimen name="popup_row_text_size">16sp</dimen>
+    <dimen name="swatch_size">48dp</dimen>
+    <dimen name="swatch_margin">12dp</dimen>
+    <dimen name="swatch_stroke_width">2dp</dimen>
+    <dimen name="color_preview_size">48dp</dimen>
+    <dimen name="color_preview_margin_start">18dp</dimen>
+
+    <!-- ── Custom color dialog (Kotlin-generated UI) ─────────────────── -->
+    <dimen name="color_dialog_padding_h">16dp</dimen>
+    <dimen name="color_dialog_padding_top">12dp</dimen>
+    <dimen name="color_dialog_padding_bottom">4dp</dimen>
+    <dimen name="color_dialog_preview_height">44dp</dimen>
+    <dimen name="color_dialog_hex_row_padding_v">8dp</dimen>
+    <dimen name="color_dialog_hex_text_size">18sp</dimen>
+    <dimen name="color_dialog_hex_prefix_padding_end">4dp</dimen>
+    <dimen name="color_dialog_channel_label_width">12dp</dimen>
+    <dimen name="color_dialog_channel_value_width">32dp</dimen>
+    <dimen name="color_dialog_channel_text_size">16sp</dimen>
+
+</resources>

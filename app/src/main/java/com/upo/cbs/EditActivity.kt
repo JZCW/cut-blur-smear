@@ -48,6 +48,18 @@ class EditActivity : AppCompatActivity() {
         const val EXTRA_BITMAP_HEIGHT = "bitmap_height"
         private const val PREFS_NAME = "edit_style_prefs"
         private const val KEY_LAST_PAINT_COLOR = "last_paint_color"
+
+        // Toolbar button alpha
+        private const val TOOLBAR_ALPHA_ACTIVE   = 1f
+        private const val TOOLBAR_ALPHA_INACTIVE = 0.4f
+
+        // Brush-size seekbar mapping: brushSize = BRUSH_SIZE_MIN + progress * BRUSH_SIZE_STEP
+        private const val BRUSH_SIZE_MIN  = 10f
+        private const val BRUSH_SIZE_STEP = 1.5f
+
+        // Style popup max width: min(widthPx * RATIO, R.dimen.style_popup_max_width)
+        private const val STYLE_POPUP_MAX_WIDTH_RATIO = 0.86f
+
         private val PALETTE = listOf(
             Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
             0xFFFF9800.toInt(), 0xFFE91E63.toInt(), 0xFF9C27B0.toInt(),
@@ -75,7 +87,7 @@ class EditActivity : AppCompatActivity() {
         val right = data.getFloatExtra(CropActivity.EXTRA_CROP_RIGHT, Float.NaN)
         val bottom = data.getFloatExtra(CropActivity.EXTRA_CROP_BOTTOM, Float.NaN)
         if (left.isNaN() || top.isNaN() || right.isNaN() || bottom.isNaN()) {
-            Toast.makeText(this, "裁剪结果加载失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_crop_result), Toast.LENGTH_SHORT).show()
             return@registerForActivityResult
         }
         binding.editImageView.applyCropRect(left, top, right, bottom)
@@ -185,7 +197,7 @@ class EditActivity : AppCompatActivity() {
                 binding.editImageView.setBitmap(bmp)
             }
         } catch (e: Exception) {
-            Toast.makeText(this, "无法加载图片", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
             finish()
         }
     }
@@ -302,18 +314,16 @@ class EditActivity : AppCompatActivity() {
     }
 
     private fun updateToolbarTints() {
-        val activeAlpha  = 1f
-        val inactiveAlpha = 0.4f
-        binding.tbStyle.alpha = if (toolbarActive == ToolbarActive.STYLE) activeAlpha else inactiveAlpha
-        binding.tbTool.alpha  = if (toolbarActive == ToolbarActive.TOOL)  activeAlpha else inactiveAlpha
-        binding.tbCrop.alpha  = if (toolbarActive == ToolbarActive.NONE) activeAlpha else inactiveAlpha
-        binding.tbUndo.alpha  = activeAlpha
-        binding.tbRedo.alpha  = activeAlpha
-        // Reset all to full when nothing is active
+        binding.tbUndo.alpha = TOOLBAR_ALPHA_ACTIVE
+        binding.tbRedo.alpha = TOOLBAR_ALPHA_ACTIVE
         if (toolbarActive == ToolbarActive.NONE) {
-            binding.tbStyle.alpha = activeAlpha
-            binding.tbTool.alpha  = activeAlpha
-            binding.tbCrop.alpha  = activeAlpha
+            binding.tbStyle.alpha = TOOLBAR_ALPHA_ACTIVE
+            binding.tbTool.alpha  = TOOLBAR_ALPHA_ACTIVE
+            binding.tbCrop.alpha  = TOOLBAR_ALPHA_ACTIVE
+        } else {
+            binding.tbStyle.alpha = if (toolbarActive == ToolbarActive.STYLE) TOOLBAR_ALPHA_ACTIVE else TOOLBAR_ALPHA_INACTIVE
+            binding.tbTool.alpha  = if (toolbarActive == ToolbarActive.TOOL)  TOOLBAR_ALPHA_ACTIVE else TOOLBAR_ALPHA_INACTIVE
+            binding.tbCrop.alpha  = TOOLBAR_ALPHA_INACTIVE
         }
     }
 
@@ -325,7 +335,7 @@ class EditActivity : AppCompatActivity() {
 
         val bmp = binding.editImageView.getBitmap() ?: return
         val imageUri = writeBitmapToCache(bmp, "crop_source") ?: run {
-            Toast.makeText(this, "无法打开裁剪页面", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_open_crop), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -341,7 +351,7 @@ class EditActivity : AppCompatActivity() {
             FileOutputStream(file).use { out ->
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
             }
-            androidx.core.content.FileProvider.getUriForFile(this, "${packageName}.provider", file)
+            FileProvider.getUriForFile(this, "${packageName}.provider", file)
         } catch (_: Exception) {
             null
         }
@@ -382,19 +392,22 @@ class EditActivity : AppCompatActivity() {
             }
         }
 
-        seekBrushSize.progress = ((binding.editImageView.brushSize - 10f) / 1.5f)
+        seekBrushSize.progress = ((binding.editImageView.brushSize - BRUSH_SIZE_MIN) / BRUSH_SIZE_STEP)
             .toInt()
             .coerceIn(0, 100)
         seekBrushSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar, p: Int, user: Boolean) {
-                binding.editImageView.brushSize = 10f + p.toFloat() * 1.5f
+                binding.editImageView.brushSize = BRUSH_SIZE_MIN + p.toFloat() * BRUSH_SIZE_STEP
             }
             override fun onStartTrackingTouch(sb: SeekBar) {}
             override fun onStopTrackingTouch(sb: SeekBar) {}
         })
 
         val dm = resources.displayMetrics
-        val popupWidth = minOf((dm.widthPixels * 0.86f).toInt(), (360f * dm.density).toInt())
+        val popupWidth = minOf(
+            (dm.widthPixels * STYLE_POPUP_MAX_WIDTH_RATIO).toInt(),
+            resources.getDimensionPixelSize(R.dimen.style_popup_max_width)
+        )
         if (showColorSelector) {
             buildPresetColorSwatches(colorWrapContainer, currentColorPreview, popupWidth)
         }
@@ -464,11 +477,10 @@ class EditActivity : AppCompatActivity() {
         popupWidthPx: Int
     ) {
         container.removeAllViews()
-        val dp = resources.displayMetrics.density
-        val padding = (12 * dp).toInt()
-        val size = (48 * dp).toInt()
-        val margin = (12 * dp).toInt()
-        val strokeW = (2 * dp)
+        val padding = resources.getDimensionPixelSize(R.dimen.popup_outer_padding)
+        val size = resources.getDimensionPixelSize(R.dimen.swatch_size)
+        val margin = resources.getDimensionPixelSize(R.dimen.swatch_margin)
+        val strokeW = resources.getDimension(R.dimen.swatch_stroke_width)
         val selectedColor = binding.editImageView.paintColor
         val itemWidth = size + margin * 2
         val maxColumns = ((popupWidthPx - padding) / itemWidth).coerceAtLeast(1)
@@ -498,7 +510,7 @@ class EditActivity : AppCompatActivity() {
             container.addView(row)
         }
 
-        currentColorPreview.background = makeSwatchDrawable(selectedColor, 24f * dp, strokeW, 0xFFBBBBBB.toInt())
+        currentColorPreview.background = makeSwatchDrawable(selectedColor, size / 2f, strokeW, 0xFFBBBBBB.toInt())
     }
 
     private fun applyPaintColor(color: Int) {
@@ -545,7 +557,7 @@ class EditActivity : AppCompatActivity() {
 
     private fun updateStyleSelectorIcon() {
         val color = binding.editImageView.paintColor
-        val strokeWidthPx = (2f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val strokeWidthPx = resources.getDimensionPixelSize(R.dimen.swatch_stroke_width).coerceAtLeast(1)
         binding.ivTbStyle.setImageDrawable(
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -563,16 +575,20 @@ class EditActivity : AppCompatActivity() {
         var green = Color.green(initial)
         var blue = Color.blue(initial)
 
-        val density = resources.displayMetrics.density
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (4 * density).toInt())
+            setPadding(
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_h),
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_top),
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_h),
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_bottom)
+            )
         }
 
         val preview = View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                (44 * density).toInt()
+                resources.getDimensionPixelSize(R.dimen.color_dialog_preview_height)
             )
             background = ColorDrawable(initial)
         }
@@ -581,14 +597,14 @@ class EditActivity : AppCompatActivity() {
         val hexRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL
-            setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+            setPadding(0, resources.getDimensionPixelSize(R.dimen.color_dialog_hex_row_padding_v), 0, resources.getDimensionPixelSize(R.dimen.color_dialog_hex_row_padding_v))
         }
 
         val hexPrefix = TextView(this).apply {
             text = "#"
-            textSize = 18f
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_hex_text_size))
             setTextColor(Color.BLACK)
-            setPadding(0, 0, (4 * density).toInt(), 0)
+            setPadding(0, 0, resources.getDimensionPixelSize(R.dimen.color_dialog_hex_prefix_padding_end), 0)
         }
 
         val hexInput = EditText(this).apply {
@@ -596,7 +612,7 @@ class EditActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            textSize = 18f
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_hex_text_size))
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_HORIZONTAL
             inputType = android.text.InputType.TYPE_CLASS_TEXT
@@ -633,8 +649,8 @@ class EditActivity : AppCompatActivity() {
             val tv = TextView(this).apply {
                 text = label
                 setTextColor(Color.BLACK)
-                textSize = 16f
-                layoutParams = LinearLayout.LayoutParams((12 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_channel_text_size))
+                layoutParams = LinearLayout.LayoutParams(resources.getDimensionPixelSize(R.dimen.color_dialog_channel_label_width), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             val seek = SeekBar(this).apply {
                 max = 255
@@ -644,9 +660,9 @@ class EditActivity : AppCompatActivity() {
             val valueView = TextView(this).apply {
                 text = startValue.toString()
                 setTextColor(Color.BLACK)
-                textSize = 16f
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_channel_text_size))
                 gravity = Gravity.END
-                layoutParams = LinearLayout.LayoutParams((32 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                layoutParams = LinearLayout.LayoutParams(resources.getDimensionPixelSize(R.dimen.color_dialog_channel_value_width), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {

@@ -10,4 +10,7 @@
     <color name="bg_dark">#333333</color>
     <color name="toolbar_bg">@color/bg_dark</color>
     <color name="tool_normal_tint">@color/theme_primary_light</color>
+    <color name="color_dim_overlay">#88000000</color>
+    <color name="color_text_secondary">#AAAAAA</color>
+    <color name="color_divider">#44FFFFFF</color>
 </resources>
