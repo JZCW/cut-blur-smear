@@ -3,6 +3,7 @@ package com.upo.cbs
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +18,7 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         const val PREFS_NAME = "app_prefs"
         const val KEY_SAVE_TREE_URI = "save_tree_uri"
+        const val DEFAULT_SAVE_PATH = "Pictures/PhotoEditor"
     }
 
     private lateinit var binding: ActivitySettingsBinding
@@ -25,7 +27,6 @@ class SettingsActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
         if (uri == null) return@registerForActivityResult
-        // Persist permission across reboots
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         contentResolver.takePersistableUriPermission(uri, flags)
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -44,7 +45,13 @@ class SettingsActivity : AppCompatActivity() {
         applySystemBarInsets()
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.itemSavePath.setOnClickListener { dirPickerLauncher.launch(null) }
+        binding.itemSavePath.setOnClickListener {
+            val initialUri = DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:$DEFAULT_SAVE_PATH"
+            )
+            dirPickerLauncher.launch(initialUri)
+        }
 
         binding.tvVersion.text = getAppVersionName()
         updateSavePathDisplay()
@@ -86,11 +93,9 @@ class SettingsActivity : AppCompatActivity() {
         val uriString = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString(KEY_SAVE_TREE_URI, null)
         if (uriString == null) {
-            binding.tvSavePathValue.text = getString(R.string.settings_save_path_default)
+            binding.tvSavePathValue.text = DEFAULT_SAVE_PATH
         } else {
-            val uri = Uri.parse(uriString)
-            // Show the last path segment for readability
-            val displayPath = uri.lastPathSegment
+            val displayPath = Uri.parse(uriString).lastPathSegment
                 ?.removePrefix("primary:")
                 ?: uriString
             binding.tvSavePathValue.text = displayPath

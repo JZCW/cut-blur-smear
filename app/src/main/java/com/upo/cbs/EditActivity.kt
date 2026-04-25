@@ -769,27 +769,28 @@ class EditActivity : AppCompatActivity() {
             return
         }
         try {
-            val customTreeUriString = getSharedPreferences(
-                SettingsActivity.PREFS_NAME, MODE_PRIVATE
-            ).getString(SettingsActivity.KEY_SAVE_TREE_URI, null)
+            val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+            val customTreeUriString = prefs.getString(SettingsActivity.KEY_SAVE_TREE_URI, null)
+
+            val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            val fileName = "edit_$timestamp.png"
 
             if (customTreeUriString != null) {
-                // Save to user-selected directory via SAF
                 val treeUri = android.net.Uri.parse(customTreeUriString)
                 val dir = DocumentFile.fromTreeUri(this, treeUri)
                     ?: throw Exception("cannot open tree uri")
-                val file = dir.createFile("image/png", "edit_${System.currentTimeMillis()}.png")
+                val file = dir.createFile("image/png", fileName)
                     ?: throw Exception("createFile returned null")
                 contentResolver.openOutputStream(file.uri)?.use { out ->
                     if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out))
                         throw Exception("compress failed")
                 }
             } else {
-                // Default: save to DCIM/PhotoEdit via MediaStore
                 val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, "edit_${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/PhotoEdit")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, SettingsActivity.DEFAULT_SAVE_PATH)
                 }
                 val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                     ?: throw Exception("insert returned null")
