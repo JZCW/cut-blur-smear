@@ -48,6 +48,25 @@ class EditActivity : AppCompatActivity() {
         const val EXTRA_BITMAP_HEIGHT = "bitmap_height"
         private const val PREFS_NAME = "edit_style_prefs"
         private const val KEY_LAST_PAINT_COLOR = "last_paint_color"
+
+        // Toolbar button alpha
+        private const val TOOLBAR_ALPHA_ACTIVE   = 1f
+        private const val TOOLBAR_ALPHA_INACTIVE = 0.4f
+
+        // Brush-size seekbar mapping: brushSize = BRUSH_SIZE_MIN + progress * BRUSH_SIZE_STEP
+        private const val BRUSH_SIZE_MIN  = 10f
+        private const val BRUSH_SIZE_STEP = 1.5f
+
+        // Style popup max width: min(widthPx * RATIO, MAX_DP * density)
+        private const val STYLE_POPUP_MAX_WIDTH_RATIO = 0.86f
+        private const val STYLE_POPUP_MAX_WIDTH_DP    = 360f
+
+        // Color-swatch dimensions (dp)
+        private const val SWATCH_SIZE_DP    = 48
+        private const val SWATCH_MARGIN_DP  = 12
+        private const val SWATCH_PADDING_DP = 12
+        private const val SWATCH_STROKE_DP  = 2
+
         private val PALETTE = listOf(
             Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
             0xFFFF9800.toInt(), 0xFFE91E63.toInt(), 0xFF9C27B0.toInt(),
@@ -302,18 +321,16 @@ class EditActivity : AppCompatActivity() {
     }
 
     private fun updateToolbarTints() {
-        val activeAlpha  = 1f
-        val inactiveAlpha = 0.4f
-        binding.tbStyle.alpha = if (toolbarActive == ToolbarActive.STYLE) activeAlpha else inactiveAlpha
-        binding.tbTool.alpha  = if (toolbarActive == ToolbarActive.TOOL)  activeAlpha else inactiveAlpha
-        binding.tbCrop.alpha  = if (toolbarActive == ToolbarActive.NONE) activeAlpha else inactiveAlpha
-        binding.tbUndo.alpha  = activeAlpha
-        binding.tbRedo.alpha  = activeAlpha
-        // Reset all to full when nothing is active
+        binding.tbUndo.alpha = TOOLBAR_ALPHA_ACTIVE
+        binding.tbRedo.alpha = TOOLBAR_ALPHA_ACTIVE
         if (toolbarActive == ToolbarActive.NONE) {
-            binding.tbStyle.alpha = activeAlpha
-            binding.tbTool.alpha  = activeAlpha
-            binding.tbCrop.alpha  = activeAlpha
+            binding.tbStyle.alpha = TOOLBAR_ALPHA_ACTIVE
+            binding.tbTool.alpha  = TOOLBAR_ALPHA_ACTIVE
+            binding.tbCrop.alpha  = TOOLBAR_ALPHA_ACTIVE
+        } else {
+            binding.tbStyle.alpha = if (toolbarActive == ToolbarActive.STYLE) TOOLBAR_ALPHA_ACTIVE else TOOLBAR_ALPHA_INACTIVE
+            binding.tbTool.alpha  = if (toolbarActive == ToolbarActive.TOOL)  TOOLBAR_ALPHA_ACTIVE else TOOLBAR_ALPHA_INACTIVE
+            binding.tbCrop.alpha  = TOOLBAR_ALPHA_INACTIVE
         }
     }
 
@@ -341,7 +358,7 @@ class EditActivity : AppCompatActivity() {
             FileOutputStream(file).use { out ->
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
             }
-            androidx.core.content.FileProvider.getUriForFile(this, "${packageName}.provider", file)
+            FileProvider.getUriForFile(this, "${packageName}.provider", file)
         } catch (_: Exception) {
             null
         }
@@ -382,19 +399,22 @@ class EditActivity : AppCompatActivity() {
             }
         }
 
-        seekBrushSize.progress = ((binding.editImageView.brushSize - 10f) / 1.5f)
+        seekBrushSize.progress = ((binding.editImageView.brushSize - BRUSH_SIZE_MIN) / BRUSH_SIZE_STEP)
             .toInt()
             .coerceIn(0, 100)
         seekBrushSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar, p: Int, user: Boolean) {
-                binding.editImageView.brushSize = 10f + p.toFloat() * 1.5f
+                binding.editImageView.brushSize = BRUSH_SIZE_MIN + p.toFloat() * BRUSH_SIZE_STEP
             }
             override fun onStartTrackingTouch(sb: SeekBar) {}
             override fun onStopTrackingTouch(sb: SeekBar) {}
         })
 
         val dm = resources.displayMetrics
-        val popupWidth = minOf((dm.widthPixels * 0.86f).toInt(), (360f * dm.density).toInt())
+        val popupWidth = minOf(
+            (dm.widthPixels * STYLE_POPUP_MAX_WIDTH_RATIO).toInt(),
+            (STYLE_POPUP_MAX_WIDTH_DP * dm.density).toInt()
+        )
         if (showColorSelector) {
             buildPresetColorSwatches(colorWrapContainer, currentColorPreview, popupWidth)
         }
@@ -465,10 +485,10 @@ class EditActivity : AppCompatActivity() {
     ) {
         container.removeAllViews()
         val dp = resources.displayMetrics.density
-        val padding = (12 * dp).toInt()
-        val size = (48 * dp).toInt()
-        val margin = (12 * dp).toInt()
-        val strokeW = (2 * dp)
+        val padding = (SWATCH_PADDING_DP * dp).toInt()
+        val size = (SWATCH_SIZE_DP * dp).toInt()
+        val margin = (SWATCH_MARGIN_DP * dp).toInt()
+        val strokeW = (SWATCH_STROKE_DP * dp)
         val selectedColor = binding.editImageView.paintColor
         val itemWidth = size + margin * 2
         val maxColumns = ((popupWidthPx - padding) / itemWidth).coerceAtLeast(1)
