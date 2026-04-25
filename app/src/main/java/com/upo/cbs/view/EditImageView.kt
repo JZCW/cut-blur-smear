@@ -257,9 +257,6 @@ class EditImageView @JvmOverloads constructor(
         post { initMatrix(); invalidate() }
     }
 
-    fun canUndo(): Boolean = undoStack.isNotEmpty()
-    fun canRedo(): Boolean = redoStack.isNotEmpty()
-
     /** True if the bitmap has been edited since the last [markSaved] call. */
     var isModified: Boolean = false
         private set

@@ -52,7 +52,6 @@
     <!-- Settings -->
     <string name="settings_section_save">图片保存</string>
     <string name="settings_save_path_title">保存路径</string>
-    <string name="settings_save_path_default">Pictures/PhotoEditor</string>
     <string name="settings_save_path_updated">保存路径已更新</string>
 
     <string name="settings_section_about">关于</string>
