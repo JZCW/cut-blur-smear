@@ -12,6 +12,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.upo.cbs.databinding.ActivitySettingsBinding
+import androidx.core.content.edit
+import androidx.core.net.toUri
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -30,9 +32,9 @@ class SettingsActivity : AppCompatActivity() {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         contentResolver.takePersistableUriPermission(uri, flags)
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .edit()
-            .putString(KEY_SAVE_TREE_URI, uri.toString())
-            .apply()
+            .edit {
+                putString(KEY_SAVE_TREE_URI, uri.toString())
+            }
         updateSavePathDisplay()
         Toast.makeText(this, getString(R.string.settings_save_path_updated), Toast.LENGTH_SHORT).show()
     }
@@ -95,7 +97,7 @@ class SettingsActivity : AppCompatActivity() {
         if (uriString == null) {
             binding.tvSavePathValue.text = DEFAULT_SAVE_PATH
         } else {
-            val displayPath = Uri.parse(uriString).lastPathSegment
+            val displayPath = uriString.toUri().lastPathSegment
                 ?.removePrefix("primary:")
                 ?: uriString
             binding.tvSavePathValue.text = displayPath

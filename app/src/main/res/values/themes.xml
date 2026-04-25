@@ -1,4 +1,4 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <style name="Theme.CutBlurSmear" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">@color/theme_primary</item>
         <item name="colorPrimaryVariant">@color/theme_primary_dark</item>
@@ -9,8 +9,8 @@
         <item name="android:statusBarColor">@color/toolbar_bg</item>
         <item name="android:navigationBarColor">@color/toolbar_bg</item>
         <item name="android:windowBackground">@color/toolbar_bg</item>
-        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="23">false</item>
+        <item name="android:forceDarkAllowed" >false</item>
+        <item name="android:windowLightStatusBar" >false</item>
     </style>
 
     <style name="Theme.CutBlurSmear.Main" parent="Theme.CutBlurSmear">

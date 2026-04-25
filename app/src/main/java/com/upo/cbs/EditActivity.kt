@@ -2,18 +2,15 @@ package com.upo.cbs
 
 import android.content.ContentValues
 import android.content.Intent
-import androidx.documentfile.provider.DocumentFile
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.text.Editable
 import android.text.InputFilter
 import android.text.TextWatcher
-import android.provider.MediaStore
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -29,16 +26,22 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
 import com.upo.cbs.databinding.ActivityEditBinding
 import com.upo.cbs.view.EditImageView
 import java.io.File
 import java.io.FileOutputStream
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.content.edit
+import androidx.core.graphics.withClip
+import androidx.core.net.toUri
 
 class EditActivity : AppCompatActivity() {
 
@@ -184,19 +187,19 @@ class EditActivity : AppCompatActivity() {
         val w = intent.getIntExtra(EXTRA_BITMAP_WIDTH, 0)
         val h = intent.getIntExtra(EXTRA_BITMAP_HEIGHT, 0)
         if (w > 0 && h > 0) {
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(w, h)
             bmp.eraseColor(Color.WHITE)
             binding.editImageView.setBitmap(bmp)
             return
         }
 
-        val uri = intent.getParcelableExtra<Uri>(EXTRA_IMAGE_URI) ?: return
+        val uri = intent.getParcelableExtra(EXTRA_IMAGE_URI, Uri::class.java) ?: return
         try {
             contentResolver.openInputStream(uri)?.use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream)
                 binding.editImageView.setBitmap(bmp)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -343,7 +346,7 @@ class EditActivity : AppCompatActivity() {
             putExtra(CropActivity.EXTRA_IMAGE_URI, imageUri)
         }
         cropLauncher.launch(intent)
-        overridePendingTransition(R.anim.crop_popup_enter, 0)
+        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.crop_popup_enter, 0)
     }
 
     private fun writeBitmapToCache(bitmap: Bitmap, prefix: String): Uri? {
@@ -423,10 +426,6 @@ class EditActivity : AppCompatActivity() {
 
         if (showColorSelector) {
             currentColorPreview.setOnClickListener { openCustomColorPicker() }
-            currentColorPreview.setOnLongClickListener {
-                openCustomColorPicker()
-                true
-            }
         }
 
         binding.dimOverlay.visibility = View.VISIBLE
@@ -439,7 +438,7 @@ class EditActivity : AppCompatActivity() {
         ).apply {
             elevation = 12f
             isOutsideTouchable = true
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             setOnDismissListener {
                 stylePopupWindow = null
                 binding.dimOverlay.visibility = View.GONE
@@ -454,7 +453,7 @@ class EditActivity : AppCompatActivity() {
         // our dimOverlay is used
         stylePopupWindow?.contentView?.rootView?.let {
             val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
-            val decorView = it.parent as? android.view.View ?: return@let
+            val decorView = it.parent as? View ?: return@let
             (decorView.layoutParams as? android.view.WindowManager.LayoutParams)?.let { lp ->
                 lp.dimAmount = 0f
                 lp.flags = lp.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
@@ -533,7 +532,7 @@ class EditActivity : AppCompatActivity() {
     private fun applyPaintColor(color: Int) {
         binding.editImageView.paintColor = color
         customColor = color
-        stylePrefs.edit().putInt(KEY_LAST_PAINT_COLOR, color).apply()
+        stylePrefs.edit { putInt(KEY_LAST_PAINT_COLOR, color) }
         updateStyleSelectorIcon()
     }
 
@@ -768,17 +767,35 @@ class EditActivity : AppCompatActivity() {
             }
     }
 
+    // Shared checkerboard paints (created once, used by both swatch and preview drawables)
+    private val checkerLightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF0F0F0.toInt()
+        style = android.graphics.Paint.Style.FILL
+    }
+    private val checkerDarkPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFD5D5D5.toInt()
+        style = android.graphics.Paint.Style.FILL
+    }
+
+    /** Draw an alternating light/dark checkerboard grid inside [left,top,right,bottom]. */
+    private fun android.graphics.Canvas.drawCheckerboard(
+        left: Float, top: Float, right: Float, bottom: Float, cellPx: Float
+    ) {
+        var y = top; var row = 0
+        while (y < bottom) {
+            var x = left; var col = 0
+            while (x < right) {
+                val p = if ((row + col) % 2 == 0) checkerLightPaint else checkerDarkPaint
+                drawRect(x, y, minOf(x + cellPx, right), minOf(y + cellPx, bottom), p)
+                x += cellPx; col++
+            }
+            y += cellPx; row++
+        }
+    }
+
     private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float, strokeColor: Int = Color.WHITE, cellSize: Float = 8f)
         : android.graphics.drawable.Drawable {
         return object : android.graphics.drawable.Drawable() {
-            private val checkerLight = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFF0F0F0.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
-            private val checkerDark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFD5D5D5.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
             private val fp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
                 style = android.graphics.Paint.Style.FILL
@@ -793,34 +810,13 @@ class EditActivity : AppCompatActivity() {
                 val cx = bounds.exactCenterX()
                 val cy = bounds.exactCenterY()
                 val fillRadius = (radius - strokeW).coerceAtLeast(0f)
-                val left = cx - fillRadius
-                val top = cy - fillRadius
-                val right = cx + fillRadius
-                val bottom = cy + fillRadius
-
                 val cell = (resources.displayMetrics.density * cellSize).coerceAtLeast(2f)
                 val clipPath = android.graphics.Path().apply {
                     addCircle(cx, cy, fillRadius, android.graphics.Path.Direction.CW)
                 }
-
-                val saveCount = c.save()
-                c.clipPath(clipPath)
-                var y = top
-                var row = 0
-                while (y < bottom) {
-                    var x = left
-                    var col = 0
-                    while (x < right) {
-                        val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
-                        c.drawRect(x, y, minOf(x + cell, right), minOf(y + cell, bottom), paint)
-                        x += cell
-                        col++
-                    }
-                    y += cell
-                    row++
+                c.withClip(clipPath) {
+                    drawCheckerboard(cx - fillRadius, cy - fillRadius, cx + fillRadius, cy + fillRadius, cell)
                 }
-                c.restoreToCount(saveCount)
-
                 c.drawCircle(cx, cy, fillRadius, fp)
                 c.drawCircle(cx, cy, fillRadius, sp)
             }
@@ -834,14 +830,6 @@ class EditActivity : AppCompatActivity() {
 
     private fun makeAlphaPreviewDrawable(color: Int): android.graphics.drawable.Drawable {
         return object : android.graphics.drawable.Drawable() {
-            private val checkerLight = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFF0F0F0.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
-            private val checkerDark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFD5D5D5.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
             private val overlay = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
                 style = android.graphics.Paint.Style.FILL
@@ -849,26 +837,7 @@ class EditActivity : AppCompatActivity() {
 
             override fun draw(c: android.graphics.Canvas) {
                 val cell = (resources.displayMetrics.density * 8f).coerceAtLeast(2f)
-                var y = bounds.top.toFloat()
-                var row = 0
-                while (y < bounds.bottom.toFloat()) {
-                    var x = bounds.left.toFloat()
-                    var col = 0
-                    while (x < bounds.right.toFloat()) {
-                        val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
-                        c.drawRect(
-                            x,
-                            y,
-                            minOf(x + cell, bounds.right.toFloat()),
-                            minOf(y + cell, bounds.bottom.toFloat()),
-                            paint
-                        )
-                        x += cell
-                        col++
-                    }
-                    y += cell
-                    row++
-                }
+                c.drawCheckerboard(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), cell)
                 c.drawRect(bounds, overlay)
             }
 
@@ -900,7 +869,7 @@ class EditActivity : AppCompatActivity() {
             val fileName = "edit_$timestamp.png"
 
             if (customTreeUriString != null) {
-                val treeUri = android.net.Uri.parse(customTreeUriString)
+                val treeUri = customTreeUriString.toUri()
                 val dir = DocumentFile.fromTreeUri(this, treeUri)
                     ?: throw Exception("cannot open tree uri")
                 val file = dir.createFile("image/png", fileName)
@@ -924,7 +893,7 @@ class EditActivity : AppCompatActivity() {
             }
             binding.editImageView.markSaved()
             Toast.makeText(this, getString(R.string.saved), Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
         }
     }
@@ -941,7 +910,7 @@ class EditActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(intent, null))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
         }
     }
