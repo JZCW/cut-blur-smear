@@ -28,7 +28,7 @@ class CropActivity : AppCompatActivity() {
 
     override fun finish() {
         super.finish()
-        overridePendingTransition(0, R.anim.crop_popup_exit)
+        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, R.anim.crop_popup_exit)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,7 +86,7 @@ class CropActivity : AppCompatActivity() {
     }
 
     private fun loadImageForCrop() {
-        val uri = intent.getParcelableExtra<Uri>(EXTRA_IMAGE_URI)
+        val uri = intent.getParcelableExtra(EXTRA_IMAGE_URI, Uri::class.java)
         if (uri == null) {
             Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
             finish()
