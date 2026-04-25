@@ -49,7 +49,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.itemSavePath.setOnClickListener {
             val initialUri = DocumentsContract.buildDocumentUri(
-                "com.android.external storage.documents",
+                "com.android.externalstorage.documents",
                 "primary:$DEFAULT_SAVE_PATH"
             )
             dirPickerLauncher.launch(initialUri)

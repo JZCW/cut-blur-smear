@@ -426,10 +426,6 @@ class EditActivity : AppCompatActivity() {
 
         if (showColorSelector) {
             currentColorPreview.setOnClickListener { openCustomColorPicker() }
-            currentColorPreview.setOnLongClickListener {
-                openCustomColorPicker()
-                true
-            }
         }
 
         binding.dimOverlay.visibility = View.VISIBLE
@@ -771,17 +767,35 @@ class EditActivity : AppCompatActivity() {
             }
     }
 
+    // Shared checkerboard paints (created once, used by both swatch and preview drawables)
+    private val checkerLightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFF0F0F0.toInt()
+        style = android.graphics.Paint.Style.FILL
+    }
+    private val checkerDarkPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFD5D5D5.toInt()
+        style = android.graphics.Paint.Style.FILL
+    }
+
+    /** Draw an alternating light/dark checkerboard grid inside [left,top,right,bottom]. */
+    private fun android.graphics.Canvas.drawCheckerboard(
+        left: Float, top: Float, right: Float, bottom: Float, cellPx: Float
+    ) {
+        var y = top; var row = 0
+        while (y < bottom) {
+            var x = left; var col = 0
+            while (x < right) {
+                val p = if ((row + col) % 2 == 0) checkerLightPaint else checkerDarkPaint
+                drawRect(x, y, minOf(x + cellPx, right), minOf(y + cellPx, bottom), p)
+                x += cellPx; col++
+            }
+            y += cellPx; row++
+        }
+    }
+
     private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float, strokeColor: Int = Color.WHITE, cellSize: Float = 8f)
         : android.graphics.drawable.Drawable {
         return object : android.graphics.drawable.Drawable() {
-            private val checkerLight = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFF0F0F0.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
-            private val checkerDark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFD5D5D5.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
             private val fp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
                 style = android.graphics.Paint.Style.FILL
@@ -796,33 +810,13 @@ class EditActivity : AppCompatActivity() {
                 val cx = bounds.exactCenterX()
                 val cy = bounds.exactCenterY()
                 val fillRadius = (radius - strokeW).coerceAtLeast(0f)
-                val left = cx - fillRadius
-                val top = cy - fillRadius
-                val right = cx + fillRadius
-                val bottom = cy + fillRadius
-
                 val cell = (resources.displayMetrics.density * cellSize).coerceAtLeast(2f)
                 val clipPath = android.graphics.Path().apply {
                     addCircle(cx, cy, fillRadius, android.graphics.Path.Direction.CW)
                 }
-
                 c.withClip(clipPath) {
-                    var y = top
-                    var row = 0
-                    while (y < bottom) {
-                        var x = left
-                        var col = 0
-                        while (x < right) {
-                            val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
-                            c.drawRect(x, y, minOf(x + cell, right), minOf(y + cell, bottom), paint)
-                            x += cell
-                            col++
-                        }
-                        y += cell
-                        row++
-                    }
+                    drawCheckerboard(cx - fillRadius, cy - fillRadius, cx + fillRadius, cy + fillRadius, cell)
                 }
-
                 c.drawCircle(cx, cy, fillRadius, fp)
                 c.drawCircle(cx, cy, fillRadius, sp)
             }
@@ -836,14 +830,6 @@ class EditActivity : AppCompatActivity() {
 
     private fun makeAlphaPreviewDrawable(color: Int): android.graphics.drawable.Drawable {
         return object : android.graphics.drawable.Drawable() {
-            private val checkerLight = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFF0F0F0.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
-            private val checkerDark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = 0xFFD5D5D5.toInt()
-                style = android.graphics.Paint.Style.FILL
-            }
             private val overlay = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color
                 style = android.graphics.Paint.Style.FILL
@@ -851,26 +837,7 @@ class EditActivity : AppCompatActivity() {
 
             override fun draw(c: android.graphics.Canvas) {
                 val cell = (resources.displayMetrics.density * 8f).coerceAtLeast(2f)
-                var y = bounds.top.toFloat()
-                var row = 0
-                while (y < bounds.bottom.toFloat()) {
-                    var x = bounds.left.toFloat()
-                    var col = 0
-                    while (x < bounds.right.toFloat()) {
-                        val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
-                        c.drawRect(
-                            x,
-                            y,
-                            minOf(x + cell, bounds.right.toFloat()),
-                            minOf(y + cell, bounds.bottom.toFloat()),
-                            paint
-                        )
-                        x += cell
-                        col++
-                    }
-                    y += cell
-                    row++
-                }
+                c.drawCheckerboard(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), cell)
                 c.drawRect(bounds, overlay)
             }
 

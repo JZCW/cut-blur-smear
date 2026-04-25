@@ -96,7 +96,6 @@ class EditImageView @JvmOverloads constructor(
     private var workingBitmap: Bitmap? = null
     private val undoStack = ArrayDeque<Bitmap>()
     private val redoStack = ArrayDeque<Bitmap>()
-    private val maxStackDepth = MAX_UNDO_STACK_DEPTH
 
     private val imageMatrix = Matrix()
     private val imageMatrixInverse = Matrix()
@@ -105,7 +104,6 @@ class EditImageView @JvmOverloads constructor(
     private var cropRect = RectF()
     private var dragHandle = CropHandle.NONE
     private val handleTouchRadius: Float = CROP_HANDLE_TOUCH_RADIUS_DP * resources.displayMetrics.density
-    private val minCropSizePx = MIN_CROP_SIZE_PX
 
     // ── Gesture tracking ──────────────────────────────────────────────────────
     private var strokeActive = false   // true between ACTION_DOWN and ACTION_UP
@@ -391,8 +389,7 @@ class EditImageView @JvmOverloads constructor(
         }
         
         when (editMode) {
-            EditMode.MOVE  -> handlePan(event)
-            EditMode.NONE  -> handlePan(event)
+            EditMode.MOVE, EditMode.NONE -> handlePan(event)
             EditMode.CROP  -> handleCrop(event)
             EditMode.MOSAIC, EditMode.BLUR -> handleEffectSelection(event)
             EditMode.PAINT -> handlePaint(event)
@@ -738,7 +735,7 @@ class EditImageView @JvmOverloads constructor(
     private fun applyHandleDrag(handle: CropHandle, dx: Float, dy: Float) {
         val bmp = workingBitmap ?: return
         val bw = bmp.width.toFloat(); val bh = bmp.height.toFloat()
-        val min = minCropSizePx
+        val min = MIN_CROP_SIZE_PX
         when (handle) {
             CropHandle.TOP_LEFT     -> { cropRect.left  = (cropRect.left  + dx).coerceIn(0f, cropRect.right  - min); cropRect.top    = (cropRect.top    + dy).coerceIn(0f, cropRect.bottom - min) }
             CropHandle.TOP_RIGHT    -> { cropRect.right = (cropRect.right + dx).coerceIn(cropRect.left + min, bw);   cropRect.top    = (cropRect.top    + dy).coerceIn(0f, cropRect.bottom - min) }
@@ -805,14 +802,14 @@ class EditImageView @JvmOverloads constructor(
     // ── Undo/Redo helpers ─────────────────────────────────────────────────────
 
     private fun pushUndo(bmp: Bitmap) {
-        if (undoStack.size >= maxStackDepth) undoStack.removeFirst()
+        if (undoStack.size >= MAX_UNDO_STACK_DEPTH) undoStack.removeFirst()
         undoStack.addLast(bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, true))
         redoStack.clear()
         isModified = true
     }
 
     private fun pushRedo(bmp: Bitmap) {
-        if (redoStack.size >= maxStackDepth) redoStack.removeFirst()
+        if (redoStack.size >= MAX_UNDO_STACK_DEPTH) redoStack.removeFirst()
         redoStack.addLast(bmp.copy(bmp.config ?: Bitmap.Config.ARGB_8888, true))
     }
 
@@ -907,11 +904,9 @@ class EditImageView @JvmOverloads constructor(
                 if (len >= 1f) {
                     val ux = dx / len; val uy = dy / len
                     val headLen = sw * ARROW_HEAD_LENGTH_FACTOR
-                    val lineEndX = x1 - ux * headLen
-                    val lineEndY = y1 - uy * headLen
                     shapePaint.style = Style.STROKE
-                    canvas.drawLine(x0, y0, lineEndX, lineEndY, shapePaint)
-                    drawArrowHead(canvas, x0, y0, x1, y1, sw)
+                    canvas.drawLine(x0, y0, x1 - ux * headLen, y1 - uy * headLen, shapePaint)
+                    drawArrowHead(canvas, ux, uy, x1, y1, sw)
                 }
             }
             EditMode.RECT -> {
@@ -922,14 +917,8 @@ class EditImageView @JvmOverloads constructor(
                 shapePaint.style = Style.FILL
                 canvas.drawRect(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1), shapePaint)
             }
-            EditMode.CIRCLE -> {
-                shapePaint.style = Style.STROKE
-                val cx = (x0 + x1) / 2f; val cy = (y0 + y1) / 2f
-                val rx = abs(x1 - x0) / 2f; val ry = abs(y1 - y0) / 2f
-                canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, shapePaint)
-            }
-            EditMode.FILLED_CIRCLE -> {
-                shapePaint.style = Style.FILL
+            EditMode.CIRCLE, EditMode.FILLED_CIRCLE -> {
+                shapePaint.style = if (editMode == EditMode.FILLED_CIRCLE) Style.FILL else Style.STROKE
                 val cx = (x0 + x1) / 2f; val cy = (y0 + y1) / 2f
                 val rx = abs(x1 - x0) / 2f; val ry = abs(y1 - y0) / 2f
                 canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, shapePaint)
@@ -938,12 +927,8 @@ class EditImageView @JvmOverloads constructor(
         }
     }
 
-    /** Draw a filled arrowhead triangle at (x1,y1) pointing from (x0,y0). */
-    private fun drawArrowHead(canvas: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, sw: Float) {
-        val dx = x1 - x0; val dy = y1 - y0
-        val len = sqrt(dx * dx + dy * dy)
-        if (len < 1f) return
-        val ux = dx / len; val uy = dy / len
+    /** Draw a filled arrowhead triangle at (x1,y1) using the pre-computed unit direction (ux,uy). */
+    private fun drawArrowHead(canvas: Canvas, ux: Float, uy: Float, x1: Float, y1: Float, sw: Float) {
         val headLen   = sw * ARROW_HEAD_LENGTH_FACTOR
         val headWidth = sw * ARROW_HEAD_WIDTH_FACTOR
         val ax = x1 - ux * headLen; val ay = y1 - uy * headLen
