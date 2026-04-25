@@ -75,7 +75,7 @@ class EditActivity : AppCompatActivity() {
         val right = data.getFloatExtra(CropActivity.EXTRA_CROP_RIGHT, Float.NaN)
         val bottom = data.getFloatExtra(CropActivity.EXTRA_CROP_BOTTOM, Float.NaN)
         if (left.isNaN() || top.isNaN() || right.isNaN() || bottom.isNaN()) {
-            Toast.makeText(this, "裁剪结果加载失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_crop_result), Toast.LENGTH_SHORT).show()
             return@registerForActivityResult
         }
         binding.editImageView.applyCropRect(left, top, right, bottom)
@@ -185,7 +185,7 @@ class EditActivity : AppCompatActivity() {
                 binding.editImageView.setBitmap(bmp)
             }
         } catch (e: Exception) {
-            Toast.makeText(this, "无法加载图片", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
             finish()
         }
     }
@@ -325,7 +325,7 @@ class EditActivity : AppCompatActivity() {
 
         val bmp = binding.editImageView.getBitmap() ?: return
         val imageUri = writeBitmapToCache(bmp, "crop_source") ?: run {
-            Toast.makeText(this, "无法打开裁剪页面", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.error_open_crop), Toast.LENGTH_SHORT).show()
             return
         }
 
