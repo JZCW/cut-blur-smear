@@ -57,15 +57,8 @@ class EditActivity : AppCompatActivity() {
         private const val BRUSH_SIZE_MIN  = 10f
         private const val BRUSH_SIZE_STEP = 1.5f
 
-        // Style popup max width: min(widthPx * RATIO, MAX_DP * density)
+        // Style popup max width: min(widthPx * RATIO, R.dimen.style_popup_max_width)
         private const val STYLE_POPUP_MAX_WIDTH_RATIO = 0.86f
-        private const val STYLE_POPUP_MAX_WIDTH_DP    = 360f
-
-        // Color-swatch dimensions (dp)
-        private const val SWATCH_SIZE_DP    = 48
-        private const val SWATCH_MARGIN_DP  = 12
-        private const val SWATCH_PADDING_DP = 12
-        private const val SWATCH_STROKE_DP  = 2
 
         private val PALETTE = listOf(
             Color.BLACK, Color.WHITE, Color.RED, Color.GREEN, Color.BLUE,
@@ -413,7 +406,7 @@ class EditActivity : AppCompatActivity() {
         val dm = resources.displayMetrics
         val popupWidth = minOf(
             (dm.widthPixels * STYLE_POPUP_MAX_WIDTH_RATIO).toInt(),
-            (STYLE_POPUP_MAX_WIDTH_DP * dm.density).toInt()
+            resources.getDimensionPixelSize(R.dimen.style_popup_max_width)
         )
         if (showColorSelector) {
             buildPresetColorSwatches(colorWrapContainer, currentColorPreview, popupWidth)
@@ -484,11 +477,10 @@ class EditActivity : AppCompatActivity() {
         popupWidthPx: Int
     ) {
         container.removeAllViews()
-        val dp = resources.displayMetrics.density
-        val padding = (SWATCH_PADDING_DP * dp).toInt()
-        val size = (SWATCH_SIZE_DP * dp).toInt()
-        val margin = (SWATCH_MARGIN_DP * dp).toInt()
-        val strokeW = (SWATCH_STROKE_DP * dp)
+        val padding = resources.getDimensionPixelSize(R.dimen.popup_outer_padding)
+        val size = resources.getDimensionPixelSize(R.dimen.swatch_size)
+        val margin = resources.getDimensionPixelSize(R.dimen.swatch_margin)
+        val strokeW = resources.getDimension(R.dimen.swatch_stroke_width)
         val selectedColor = binding.editImageView.paintColor
         val itemWidth = size + margin * 2
         val maxColumns = ((popupWidthPx - padding) / itemWidth).coerceAtLeast(1)
@@ -518,7 +510,7 @@ class EditActivity : AppCompatActivity() {
             container.addView(row)
         }
 
-        currentColorPreview.background = makeSwatchDrawable(selectedColor, 24f * dp, strokeW, 0xFFBBBBBB.toInt())
+        currentColorPreview.background = makeSwatchDrawable(selectedColor, size / 2f, strokeW, 0xFFBBBBBB.toInt())
     }
 
     private fun applyPaintColor(color: Int) {
@@ -565,7 +557,7 @@ class EditActivity : AppCompatActivity() {
 
     private fun updateStyleSelectorIcon() {
         val color = binding.editImageView.paintColor
-        val strokeWidthPx = (2f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val strokeWidthPx = resources.getDimensionPixelSize(R.dimen.swatch_stroke_width).coerceAtLeast(1)
         binding.ivTbStyle.setImageDrawable(
             GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -583,16 +575,20 @@ class EditActivity : AppCompatActivity() {
         var green = Color.green(initial)
         var blue = Color.blue(initial)
 
-        val density = resources.displayMetrics.density
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((16 * density).toInt(), (12 * density).toInt(), (16 * density).toInt(), (4 * density).toInt())
+            setPadding(
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_h),
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_top),
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_h),
+                resources.getDimensionPixelSize(R.dimen.color_dialog_padding_bottom)
+            )
         }
 
         val preview = View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                (44 * density).toInt()
+                resources.getDimensionPixelSize(R.dimen.color_dialog_preview_height)
             )
             background = ColorDrawable(initial)
         }
@@ -601,14 +597,14 @@ class EditActivity : AppCompatActivity() {
         val hexRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL
-            setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
+            setPadding(0, resources.getDimensionPixelSize(R.dimen.color_dialog_hex_row_padding_v), 0, resources.getDimensionPixelSize(R.dimen.color_dialog_hex_row_padding_v))
         }
 
         val hexPrefix = TextView(this).apply {
             text = "#"
-            textSize = 18f
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_hex_text_size))
             setTextColor(Color.BLACK)
-            setPadding(0, 0, (4 * density).toInt(), 0)
+            setPadding(0, 0, resources.getDimensionPixelSize(R.dimen.color_dialog_hex_prefix_padding_end), 0)
         }
 
         val hexInput = EditText(this).apply {
@@ -616,7 +612,7 @@ class EditActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            textSize = 18f
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_hex_text_size))
             setTextColor(Color.BLACK)
             gravity = Gravity.CENTER_HORIZONTAL
             inputType = android.text.InputType.TYPE_CLASS_TEXT
@@ -653,8 +649,8 @@ class EditActivity : AppCompatActivity() {
             val tv = TextView(this).apply {
                 text = label
                 setTextColor(Color.BLACK)
-                textSize = 16f
-                layoutParams = LinearLayout.LayoutParams((12 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_channel_text_size))
+                layoutParams = LinearLayout.LayoutParams(resources.getDimensionPixelSize(R.dimen.color_dialog_channel_label_width), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             val seek = SeekBar(this).apply {
                 max = 255
@@ -664,9 +660,9 @@ class EditActivity : AppCompatActivity() {
             val valueView = TextView(this).apply {
                 text = startValue.toString()
                 setTextColor(Color.BLACK)
-                textSize = 16f
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.color_dialog_channel_text_size))
                 gravity = Gravity.END
-                layoutParams = LinearLayout.LayoutParams((32 * density).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
+                layoutParams = LinearLayout.LayoutParams(resources.getDimensionPixelSize(R.dimen.color_dialog_channel_value_width), LinearLayout.LayoutParams.WRAP_CONTENT)
             }
             seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
