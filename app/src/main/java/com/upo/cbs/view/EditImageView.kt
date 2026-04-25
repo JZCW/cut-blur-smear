@@ -27,6 +27,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import android.graphics.Path
 import kotlin.math.abs
+import androidx.core.graphics.set
+import androidx.core.graphics.scale
 
 /**
  * Custom image editing view.
@@ -154,11 +156,11 @@ class EditImageView @JvmOverloads constructor(
     // ── Paints ────────────────────────────────────────────────────────────────
     private val dim = resources.displayMetrics.density
 
-    private val cropOverlayPaint = Paint().apply { color = 0x55000000.toInt(); style = Paint.Style.FILL }
-    private val cropBorderPaint  = Paint().apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
-    private val cropGridPaint    = Paint().apply { color = 0xAA7F7F7F.toInt(); style = Paint.Style.STROKE; strokeWidth = 0.7f * dim; isAntiAlias = true }
-    private val cropHandlePaint  = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
-    private val effectSelectionFill = Paint().apply { color = 0x2200BCD4; style = Style.FILL; isAntiAlias = true }
+    private val cropOverlayPaint = Paint().apply { color = 0x55000000.toInt(); style = Style.FILL }
+    private val cropBorderPaint  = Paint().apply { color = Color.WHITE; style = Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
+    private val cropGridPaint    = Paint().apply { color = 0xAA7F7F7F.toInt(); style = Style.STROKE; strokeWidth = 0.7f * dim; isAntiAlias = true }
+    private val cropHandlePaint  = Paint().apply { color = Color.WHITE; style = Style.FILL; isAntiAlias = true }
+    private val effectSelectionFill = Paint().apply { color = 0x2200BCD4.toInt(); style = Style.FILL; isAntiAlias = true }
     private val effectSelectionStroke = Paint().apply { color = Color.WHITE; style = Style.STROKE; strokeWidth = 1.5f * dim; isAntiAlias = true }
     private val shapePaint = Paint().apply {
         isAntiAlias = true
@@ -168,7 +170,7 @@ class EditImageView @JvmOverloads constructor(
     private val textPaint = Paint().apply {
         isAntiAlias = true
         color = Color.BLACK
-        style = Paint.Style.FILL
+        style = Style.FILL
         textAlign = Paint.Align.LEFT
     }
 
@@ -678,7 +680,7 @@ class EditImageView @JvmOverloads constructor(
                 alphaMap[idx] = srcAlpha
 
                 val srcColor = (paintColor and 0x00FFFFFF) or (srcAlpha shl 24)
-                bmp.setPixel(x, y, blendSrcOver(srcColor, basePixels[idx]))
+                bmp[x, y] = blendSrcOver(srcColor, basePixels[idx])
             }
         }
     }
@@ -794,8 +796,8 @@ class EditImageView @JvmOverloads constructor(
         val region = Bitmap.createBitmap(bmp, x, y, w, h)
         val factor = BLUR_SCALE_FACTOR
         val sw = maxOf(1, w / factor); val sh = maxOf(1, h / factor)
-        val small   = Bitmap.createScaledBitmap(region, sw, sh, true)
-        val blurred = Bitmap.createScaledBitmap(small, w, h, true)
+        val small   = region.scale(sw, sh)
+        val blurred = small.scale(w, h)
         Canvas(bmp).drawBitmap(blurred, x.toFloat(), y.toFloat(), null)
         small.recycle(); blurred.recycle(); region.recycle()
     }
@@ -896,7 +898,7 @@ class EditImageView @JvmOverloads constructor(
     ) {
         when (editMode) {
             EditMode.LINE -> {
-                shapePaint.style = Paint.Style.STROKE
+                shapePaint.style = Style.STROKE
                 canvas.drawLine(x0, y0, x1, y1, shapePaint)
             }
             EditMode.ARROW -> {
@@ -907,27 +909,27 @@ class EditImageView @JvmOverloads constructor(
                     val headLen = sw * ARROW_HEAD_LENGTH_FACTOR
                     val lineEndX = x1 - ux * headLen
                     val lineEndY = y1 - uy * headLen
-                    shapePaint.style = Paint.Style.STROKE
+                    shapePaint.style = Style.STROKE
                     canvas.drawLine(x0, y0, lineEndX, lineEndY, shapePaint)
                     drawArrowHead(canvas, x0, y0, x1, y1, sw)
                 }
             }
             EditMode.RECT -> {
-                shapePaint.style = Paint.Style.STROKE
+                shapePaint.style = Style.STROKE
                 canvas.drawRect(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1), shapePaint)
             }
             EditMode.FILLED_RECT -> {
-                shapePaint.style = Paint.Style.FILL
+                shapePaint.style = Style.FILL
                 canvas.drawRect(minOf(x0, x1), minOf(y0, y1), maxOf(x0, x1), maxOf(y0, y1), shapePaint)
             }
             EditMode.CIRCLE -> {
-                shapePaint.style = Paint.Style.STROKE
+                shapePaint.style = Style.STROKE
                 val cx = (x0 + x1) / 2f; val cy = (y0 + y1) / 2f
                 val rx = abs(x1 - x0) / 2f; val ry = abs(y1 - y0) / 2f
                 canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, shapePaint)
             }
             EditMode.FILLED_CIRCLE -> {
-                shapePaint.style = Paint.Style.FILL
+                shapePaint.style = Style.FILL
                 val cx = (x0 + x1) / 2f; val cy = (y0 + y1) / 2f
                 val rx = abs(x1 - x0) / 2f; val ry = abs(y1 - y0) / 2f
                 canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, shapePaint)
@@ -952,7 +954,7 @@ class EditImageView @JvmOverloads constructor(
         path.lineTo(ax - px, ay - py)
         path.close()
         val oldStyle = shapePaint.style
-        shapePaint.style = Paint.Style.FILL
+        shapePaint.style = Style.FILL
         canvas.drawPath(path, shapePaint)
         shapePaint.style = oldStyle
     }

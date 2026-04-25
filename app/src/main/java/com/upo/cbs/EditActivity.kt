@@ -2,18 +2,15 @@ package com.upo.cbs
 
 import android.content.ContentValues
 import android.content.Intent
-import androidx.documentfile.provider.DocumentFile
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.text.Editable
 import android.text.InputFilter
 import android.text.TextWatcher
-import android.provider.MediaStore
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -29,16 +26,22 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
 import com.upo.cbs.databinding.ActivityEditBinding
 import com.upo.cbs.view.EditImageView
 import java.io.File
 import java.io.FileOutputStream
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.content.edit
+import androidx.core.graphics.withClip
+import androidx.core.net.toUri
 
 class EditActivity : AppCompatActivity() {
 
@@ -184,19 +187,19 @@ class EditActivity : AppCompatActivity() {
         val w = intent.getIntExtra(EXTRA_BITMAP_WIDTH, 0)
         val h = intent.getIntExtra(EXTRA_BITMAP_HEIGHT, 0)
         if (w > 0 && h > 0) {
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(w, h)
             bmp.eraseColor(Color.WHITE)
             binding.editImageView.setBitmap(bmp)
             return
         }
 
-        val uri = intent.getParcelableExtra<Uri>(EXTRA_IMAGE_URI) ?: return
+        val uri = intent.getParcelableExtra(EXTRA_IMAGE_URI, Uri::class.java) ?: return
         try {
             contentResolver.openInputStream(uri)?.use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream)
                 binding.editImageView.setBitmap(bmp)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.error_load_image), Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -343,7 +346,7 @@ class EditActivity : AppCompatActivity() {
             putExtra(CropActivity.EXTRA_IMAGE_URI, imageUri)
         }
         cropLauncher.launch(intent)
-        overridePendingTransition(R.anim.crop_popup_enter, 0)
+        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.crop_popup_enter, 0)
     }
 
     private fun writeBitmapToCache(bitmap: Bitmap, prefix: String): Uri? {
@@ -439,7 +442,7 @@ class EditActivity : AppCompatActivity() {
         ).apply {
             elevation = 12f
             isOutsideTouchable = true
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             setOnDismissListener {
                 stylePopupWindow = null
                 binding.dimOverlay.visibility = View.GONE
@@ -454,7 +457,7 @@ class EditActivity : AppCompatActivity() {
         // our dimOverlay is used
         stylePopupWindow?.contentView?.rootView?.let {
             val wm = getSystemService(WINDOW_SERVICE) as android.view.WindowManager
-            val decorView = it.parent as? android.view.View ?: return@let
+            val decorView = it.parent as? View ?: return@let
             (decorView.layoutParams as? android.view.WindowManager.LayoutParams)?.let { lp ->
                 lp.dimAmount = 0f
                 lp.flags = lp.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
@@ -533,7 +536,7 @@ class EditActivity : AppCompatActivity() {
     private fun applyPaintColor(color: Int) {
         binding.editImageView.paintColor = color
         customColor = color
-        stylePrefs.edit().putInt(KEY_LAST_PAINT_COLOR, color).apply()
+        stylePrefs.edit { putInt(KEY_LAST_PAINT_COLOR, color) }
         updateStyleSelectorIcon()
     }
 
@@ -803,23 +806,22 @@ class EditActivity : AppCompatActivity() {
                     addCircle(cx, cy, fillRadius, android.graphics.Path.Direction.CW)
                 }
 
-                val saveCount = c.save()
-                c.clipPath(clipPath)
-                var y = top
-                var row = 0
-                while (y < bottom) {
-                    var x = left
-                    var col = 0
-                    while (x < right) {
-                        val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
-                        c.drawRect(x, y, minOf(x + cell, right), minOf(y + cell, bottom), paint)
-                        x += cell
-                        col++
+                c.withClip(clipPath) {
+                    var y = top
+                    var row = 0
+                    while (y < bottom) {
+                        var x = left
+                        var col = 0
+                        while (x < right) {
+                            val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
+                            c.drawRect(x, y, minOf(x + cell, right), minOf(y + cell, bottom), paint)
+                            x += cell
+                            col++
+                        }
+                        y += cell
+                        row++
                     }
-                    y += cell
-                    row++
                 }
-                c.restoreToCount(saveCount)
 
                 c.drawCircle(cx, cy, fillRadius, fp)
                 c.drawCircle(cx, cy, fillRadius, sp)
@@ -900,7 +902,7 @@ class EditActivity : AppCompatActivity() {
             val fileName = "edit_$timestamp.png"
 
             if (customTreeUriString != null) {
-                val treeUri = android.net.Uri.parse(customTreeUriString)
+                val treeUri = customTreeUriString.toUri()
                 val dir = DocumentFile.fromTreeUri(this, treeUri)
                     ?: throw Exception("cannot open tree uri")
                 val file = dir.createFile("image/png", fileName)
@@ -924,7 +926,7 @@ class EditActivity : AppCompatActivity() {
             }
             binding.editImageView.markSaved()
             Toast.makeText(this, getString(R.string.saved), Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
         }
     }
@@ -941,7 +943,7 @@ class EditActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(intent, null))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
         }
     }
