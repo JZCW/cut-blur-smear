@@ -484,12 +484,16 @@ class EditActivity : AppCompatActivity() {
         val strokeW = resources.getDimension(R.dimen.swatch_stroke_width)
         val selectedColor = binding.editImageView.paintColor
         val itemWidth = size + margin * 2
-        val maxColumns = ((popupWidthPx - padding) / itemWidth).coerceAtLeast(1)
+        val maxColumns = ((popupWidthPx - padding * 2) / itemWidth).coerceAtLeast(1)
 
         PALETTE.chunked(maxColumns).forEach { rowColors ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.START
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
             }
             rowColors.forEach { color ->
                 val v = View(this)
@@ -498,15 +502,27 @@ class EditActivity : AppCompatActivity() {
                     color, (size / 2f), strokeW,
                     if (isSelected) Color.BLACK else 0xFFBBBBBB.toInt()
                 )
-                val lp = android.widget.LinearLayout.LayoutParams(size, size)
-                lp.setMargins(margin, margin, margin, margin)
-                v.layoutParams = lp
+                val swatchLp = android.widget.FrameLayout.LayoutParams(size, size, Gravity.CENTER)
+                v.layoutParams = swatchLp
                 v.alpha = if (isSelected) 1f else 0.7f
                 v.setOnClickListener {
                     applyPaintColor(color)
                     buildPresetColorSwatches(container, currentColorPreview, popupWidthPx)
                 }
-                row.addView(v)
+                val slot = android.widget.FrameLayout(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setPadding(margin, margin, margin, margin)
+                    addView(v)
+                }
+                row.addView(slot)
+            }
+            repeat((maxColumns - rowColors.size).coerceAtLeast(0)) {
+                row.addView(
+                    android.widget.FrameLayout(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        setPadding(margin, margin, margin, margin)
+                    }
+                )
             }
             container.addView(row)
         }
@@ -516,6 +532,7 @@ class EditActivity : AppCompatActivity() {
 
     private fun applyPaintColor(color: Int) {
         binding.editImageView.paintColor = color
+        customColor = color
         stylePrefs.edit().putInt(KEY_LAST_PAINT_COLOR, color).apply()
         updateStyleSelectorIcon()
     }
@@ -558,14 +575,10 @@ class EditActivity : AppCompatActivity() {
 
     private fun updateStyleSelectorIcon() {
         val color = binding.editImageView.paintColor
-        val strokeWidthPx = resources.getDimensionPixelSize(R.dimen.swatch_stroke_width).coerceAtLeast(1)
-        binding.ivTbStyle.setImageDrawable(
-            GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(color)
-                setStroke(strokeWidthPx, Color.WHITE)
-            }
-        )
+        val size = resources.getDimensionPixelSize(R.dimen.edit_toolbar_icon_size)
+        val radius = size / 2f
+        val strokeWidthPx = resources.getDimension(R.dimen.swatch_stroke_width)
+        binding.ivTbStyle.setImageDrawable(makeSwatchDrawable(color, radius, strokeWidthPx, Color.WHITE))
         binding.ivTbStyle.scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
@@ -591,7 +604,7 @@ class EditActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 resources.getDimensionPixelSize(R.dimen.color_dialog_preview_height)
             )
-            background = ColorDrawable(initial)
+            background = makeAlphaPreviewDrawable(initial)
         }
         container.addView(preview)
 
@@ -633,7 +646,7 @@ class EditActivity : AppCompatActivity() {
 
         fun updatePreviewAndInput() {
             val c = currentColor()
-            preview.background = ColorDrawable(c)
+            preview.background = makeAlphaPreviewDrawable(c)
             val hex = String.format("%08X", c)
             syncingFromSliders = true
             hexInput.setText(hex)
@@ -732,7 +745,7 @@ class EditActivity : AppCompatActivity() {
                 redSeek.progress = red
                 greenSeek.progress = green
                 blueSeek.progress = blue
-                preview.background = ColorDrawable(currentColor())
+                preview.background = makeAlphaPreviewDrawable(currentColor())
                 hexInput.error = null
                 syncingFromInput = false
             }
@@ -759,15 +772,109 @@ class EditActivity : AppCompatActivity() {
     private fun makeSwatchDrawable(color: Int, radius: Float, strokeW: Float, strokeColor: Int = Color.WHITE)
         : android.graphics.drawable.Drawable {
         return object : android.graphics.drawable.Drawable() {
-            val fp  = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = android.graphics.Paint.Style.FILL }
-            val sp  = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = strokeColor; style = android.graphics.Paint.Style.STROKE; strokeWidth = strokeW }
-            override fun draw(c: android.graphics.Canvas) {
-                val cx = bounds.exactCenterX(); val cy = bounds.exactCenterY()
-                c.drawCircle(cx, cy, radius - strokeW, fp)
-                c.drawCircle(cx, cy, radius - strokeW, sp)
+            private val checkerLight = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0xFFF0F0F0.toInt()
+                style = android.graphics.Paint.Style.FILL
             }
+            private val checkerDark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0xFFD5D5D5.toInt()
+                style = android.graphics.Paint.Style.FILL
+            }
+            private val fp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                style = android.graphics.Paint.Style.FILL
+            }
+            private val sp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = strokeColor
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = strokeW
+            }
+
+            override fun draw(c: android.graphics.Canvas) {
+                val cx = bounds.exactCenterX()
+                val cy = bounds.exactCenterY()
+                val fillRadius = (radius - strokeW).coerceAtLeast(0f)
+                val left = cx - fillRadius
+                val top = cy - fillRadius
+                val right = cx + fillRadius
+                val bottom = cy + fillRadius
+
+                val cell = (resources.displayMetrics.density * 6f).coerceAtLeast(2f)
+                val clipPath = android.graphics.Path().apply {
+                    addCircle(cx, cy, fillRadius, android.graphics.Path.Direction.CW)
+                }
+
+                val saveCount = c.save()
+                c.clipPath(clipPath)
+                var y = top
+                var row = 0
+                while (y < bottom) {
+                    var x = left
+                    var col = 0
+                    while (x < right) {
+                        val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
+                        c.drawRect(x, y, minOf(x + cell, right), minOf(y + cell, bottom), paint)
+                        x += cell
+                        col++
+                    }
+                    y += cell
+                    row++
+                }
+                c.restoreToCount(saveCount)
+
+                c.drawCircle(cx, cy, fillRadius, fp)
+                c.drawCircle(cx, cy, fillRadius, sp)
+            }
+
             override fun setAlpha(a: Int) { fp.alpha = a; sp.alpha = a }
             override fun setColorFilter(cf: android.graphics.ColorFilter?) { fp.colorFilter = cf }
+            @Suppress("OVERRIDE_DEPRECATION")
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+    }
+
+    private fun makeAlphaPreviewDrawable(color: Int): android.graphics.drawable.Drawable {
+        return object : android.graphics.drawable.Drawable() {
+            private val checkerLight = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0xFFF0F0F0.toInt()
+                style = android.graphics.Paint.Style.FILL
+            }
+            private val checkerDark = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = 0xFFD5D5D5.toInt()
+                style = android.graphics.Paint.Style.FILL
+            }
+            private val overlay = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                style = android.graphics.Paint.Style.FILL
+            }
+
+            override fun draw(c: android.graphics.Canvas) {
+                val cell = (resources.displayMetrics.density * 8f).coerceAtLeast(2f)
+                var y = bounds.top.toFloat()
+                var row = 0
+                while (y < bounds.bottom.toFloat()) {
+                    var x = bounds.left.toFloat()
+                    var col = 0
+                    while (x < bounds.right.toFloat()) {
+                        val paint = if ((row + col) % 2 == 0) checkerLight else checkerDark
+                        c.drawRect(
+                            x,
+                            y,
+                            minOf(x + cell, bounds.right.toFloat()),
+                            minOf(y + cell, bounds.bottom.toFloat()),
+                            paint
+                        )
+                        x += cell
+                        col++
+                    }
+                    y += cell
+                    row++
+                }
+                c.drawRect(bounds, overlay)
+            }
+
+            override fun setAlpha(alpha: Int) { overlay.alpha = alpha }
+            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) { overlay.colorFilter = colorFilter }
             @Suppress("OVERRIDE_DEPRECATION")
             override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
         }
