@@ -83,7 +83,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="2dp"
-                    android:textColor="#AAAAAA"
+                    android:textColor="@color/color_text_secondary"
                     android:textSize="13sp" />
 
             </LinearLayout>
@@ -92,7 +92,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="16dp"
-                android:background="#44FFFFFF" />
+                android:background="@color/color_divider" />
 
             <!-- Section: 关于 -->
             <TextView
@@ -132,7 +132,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="2dp"
-                    android:textColor="#AAAAAA"
+                    android:textColor="@color/color_text_secondary"
                     android:textSize="13sp" />
 
             </LinearLayout>
@@ -141,7 +141,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="16dp"
-                android:background="#44FFFFFF" />
+                android:background="@color/color_divider" />
 
             <!-- 作者 -->
             <LinearLayout
@@ -168,7 +168,7 @@
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="2dp"
                     android:text="@string/settings_author_value"
-                    android:textColor="#AAAAAA"
+                    android:textColor="@color/color_text_secondary"
                     android:textSize="13sp" />
 
             </LinearLayout>
@@ -177,7 +177,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="16dp"
-                android:background="#44FFFFFF" />
+                android:background="@color/color_divider" />
 
             <!-- 致谢 -->
             <LinearLayout
@@ -202,7 +202,7 @@
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="2dp"
                     android:text="@string/settings_credits_value"
-                    android:textColor="#AAAAAA"
+                    android:textColor="@color/color_text_secondary"
                     android:textSize="13sp" />
 
             </LinearLayout>

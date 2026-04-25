@@ -11,7 +11,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/preset_colors"
-        android:textColor="@android:color/black"
+        android:textColor="@color/black"
         android:textSize="20sp" />
 
     <LinearLayout
@@ -34,7 +34,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/custom_color"
-            android:textColor="@android:color/black"
+            android:textColor="@color/black"
             android:textSize="16sp" />
 
         <View
@@ -58,7 +58,7 @@
             android:layout_height="wrap_content"
             android:paddingEnd="4dp"
             android:text="@string/brush_small"
-            android:textColor="@android:color/black"
+            android:textColor="@color/black"
             android:textSize="16sp" />
 
         <SeekBar
@@ -75,7 +75,7 @@
             android:layout_height="wrap_content"
             android:paddingStart="4dp"
             android:text="@string/brush_large"
-            android:textColor="@android:color/black"
+            android:textColor="@color/black"
             android:textSize="16sp" />
     </LinearLayout>
 

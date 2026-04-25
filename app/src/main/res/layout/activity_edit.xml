@@ -24,7 +24,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/app_name"
-            android:textColor="@android:color/white"
+            android:textColor="@color/white"
             android:textSize="18sp"
             android:textStyle="bold"
             android:padding="16dp"/>
@@ -156,7 +156,7 @@
         android:id="@+id/dimOverlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:background="#88000000"
+        android:background="@color/color_dim_overlay"
         android:visibility="gone"
         android:clickable="true"
         android:focusable="true"
