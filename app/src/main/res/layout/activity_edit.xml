@@ -10,7 +10,7 @@
     <LinearLayout
         android:id="@+id/titleBar"
         android:layout_width="0dp"
-        android:layout_height="56dp"
+        android:layout_height="@dimen/title_bar_height"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@color/toolbar_bg"
@@ -25,36 +25,36 @@
             android:layout_weight="1"
             android:text="@string/app_name"
             android:textColor="@color/white"
-            android:textSize="18sp"
+            android:textSize="@dimen/title_bar_text_size"
             android:textStyle="bold"
-            android:padding="16dp"/>
+            android:padding="@dimen/title_bar_icon_padding"/>
 
         <ImageButton
             android:id="@+id/btnSave"
-            android:layout_width="56dp"
+            android:layout_width="@dimen/title_bar_button_width"
             android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_save_action"
             android:contentDescription="@string/save"
-            android:padding="16dp"/>
+            android:padding="@dimen/title_bar_icon_padding"/>
 
         <ImageButton
             android:id="@+id/btnShare"
-            android:layout_width="56dp"
+            android:layout_width="@dimen/title_bar_button_width"
             android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_share"
             android:contentDescription="@string/share"
-            android:padding="16dp"/>
+            android:padding="@dimen/title_bar_icon_padding"/>
 
         <ImageButton
             android:id="@+id/btnSettings"
-            android:layout_width="56dp"
+            android:layout_width="@dimen/title_bar_button_width"
             android:layout_height="match_parent"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_settings"
             android:contentDescription="@string/settings"
-            android:padding="16dp"/>
+            android:padding="@dimen/title_bar_icon_padding"/>
     </LinearLayout>
 
     <!-- Editing canvas -->
@@ -71,7 +71,7 @@
     <LinearLayout
         android:id="@+id/toolbar"
         android:layout_width="0dp"
-        android:layout_height="64dp"
+        android:layout_height="@dimen/edit_toolbar_height"
         android:orientation="horizontal"
         android:background="@color/toolbar_bg"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -89,8 +89,8 @@
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView
                 android:id="@+id/ivTbStyle"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="@dimen/edit_toolbar_icon_size"
+                android:layout_height="@dimen/edit_toolbar_icon_size"
                 android:src="@drawable/ic_style"/>
         </LinearLayout>
 
@@ -105,8 +105,8 @@
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView
                 android:id="@+id/ivTbTool"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="@dimen/edit_toolbar_icon_size"
+                android:layout_height="@dimen/edit_toolbar_icon_size"
                 android:src="@drawable/ic_smear"/>
         </LinearLayout>
 
@@ -119,7 +119,7 @@
             android:orientation="vertical"
             android:gravity="center"
             android:background="?attr/selectableItemBackgroundBorderless">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            <ImageView android:layout_width="@dimen/edit_toolbar_icon_size" android:layout_height="@dimen/edit_toolbar_icon_size"
                 android:src="@drawable/ic_crop"/>
         </LinearLayout>
 
@@ -132,7 +132,7 @@
             android:orientation="vertical"
             android:gravity="center"
             android:background="?attr/selectableItemBackgroundBorderless">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            <ImageView android:layout_width="@dimen/edit_toolbar_icon_size" android:layout_height="@dimen/edit_toolbar_icon_size"
                 android:src="@drawable/ic_undo"/>
         </LinearLayout>
 
@@ -145,7 +145,7 @@
             android:orientation="vertical"
             android:gravity="center"
             android:background="?attr/selectableItemBackgroundBorderless">
-            <ImageView android:layout_width="24dp" android:layout_height="24dp"
+            <ImageView android:layout_width="@dimen/edit_toolbar_icon_size" android:layout_height="@dimen/edit_toolbar_icon_size"
                 android:src="@drawable/ic_redo"/>
         </LinearLayout>
 

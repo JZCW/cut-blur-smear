@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="12dp"
+    android:padding="@dimen/popup_outer_padding"
     android:background="@color/white">
 
     <TextView
@@ -12,14 +12,14 @@
         android:layout_height="wrap_content"
         android:text="@string/preset_colors"
         android:textColor="@color/black"
-        android:textSize="20sp" />
+        android:textSize="@dimen/popup_preset_text_size" />
 
     <LinearLayout
         android:id="@+id/colorSwatchWrapContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="4dp"
+        android:paddingTop="@dimen/popup_section_padding_top"
         android:paddingBottom="2dp" />
 
     <LinearLayout
@@ -28,20 +28,20 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingTop="4dp">
+        android:paddingTop="@dimen/popup_section_padding_top">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/custom_color"
             android:textColor="@color/black"
-            android:textSize="16sp" />
+            android:textSize="@dimen/popup_row_text_size" />
 
         <View
             android:id="@+id/currentColorPreview"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="18dp" />
+            android:layout_width="@dimen/color_preview_size"
+            android:layout_height="@dimen/color_preview_size"
+            android:layout_marginStart="@dimen/color_preview_margin_start" />
     </LinearLayout>
 
     <LinearLayout
@@ -50,7 +50,7 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingTop="4dp">
+        android:paddingTop="@dimen/popup_section_padding_top">
 
         <TextView
             android:id="@+id/tvBrushSizeStart"
@@ -59,7 +59,7 @@
             android:paddingEnd="4dp"
             android:text="@string/brush_small"
             android:textColor="@color/black"
-            android:textSize="16sp" />
+            android:textSize="@dimen/popup_row_text_size" />
 
         <SeekBar
             android:id="@+id/seekBrushSizePopup"
@@ -76,7 +76,7 @@
             android:paddingStart="4dp"
             android:text="@string/brush_large"
             android:textColor="@color/black"
-            android:textSize="16sp" />
+            android:textSize="@dimen/popup_row_text_size" />
     </LinearLayout>
 
 </LinearLayout>
