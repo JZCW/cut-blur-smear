@@ -44,4 +44,18 @@
     <string name="unsaved_changes_title">未保存的更改</string>
     <string name="unsaved_changes_message">图片已编辑但尚未保存，确定要离开吗？</string>
     <string name="leave_without_saving">不保存离开</string>
+
+    <!-- Settings -->
+    <string name="settings_section_save">图片保存</string>
+    <string name="settings_save_path_title">保存路径</string>
+    <string name="settings_save_path_pick">选择</string>
+    <string name="settings_save_path_default">默认（DCIM/PhotoEdit）</string>
+    <string name="settings_save_path_updated">保存路径已更新</string>
+
+    <string name="settings_section_about">关于</string>
+    <string name="settings_version_title">版本</string>
+    <string name="settings_author_title">作者</string>
+    <string name="settings_author_value">JZCW</string>
+    <string name="settings_credits_title">致谢</string>
+    <string name="settings_credits_value">感谢原作者 consoar。\n本应用是为新版本Android的重新实现。</string>
 </resources>

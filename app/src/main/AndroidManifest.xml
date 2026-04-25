@@ -27,6 +27,7 @@
 
         <activity android:name=".EditActivity" />
         <activity android:name=".CropActivity" />
+        <activity android:name=".SettingsActivity" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

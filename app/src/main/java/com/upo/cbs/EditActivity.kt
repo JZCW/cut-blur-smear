@@ -2,6 +2,7 @@ package com.upo.cbs
 
 import android.content.ContentValues
 import android.content.Intent
+import androidx.documentfile.provider.DocumentFile
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -194,6 +195,7 @@ class EditActivity : AppCompatActivity() {
     private fun setupTitleBar() {
         binding.btnSave.setOnClickListener { saveToGallery() }
         binding.btnShare.setOnClickListener { shareImage() }
+        binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
     }
 
     private fun confirmLeave() {
@@ -767,16 +769,34 @@ class EditActivity : AppCompatActivity() {
             return
         }
         try {
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "edit_${System.currentTimeMillis()}.png")
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/PhotoEdit")
-            }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw Exception("insert returned null")
-            contentResolver.openOutputStream(uri)?.use { out ->
-                if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out))
-                    throw Exception("compress failed")
+            val customTreeUriString = getSharedPreferences(
+                SettingsActivity.PREFS_NAME, MODE_PRIVATE
+            ).getString(SettingsActivity.KEY_SAVE_TREE_URI, null)
+
+            if (customTreeUriString != null) {
+                // Save to user-selected directory via SAF
+                val treeUri = android.net.Uri.parse(customTreeUriString)
+                val dir = DocumentFile.fromTreeUri(this, treeUri)
+                    ?: throw Exception("cannot open tree uri")
+                val file = dir.createFile("image/png", "edit_${System.currentTimeMillis()}.png")
+                    ?: throw Exception("createFile returned null")
+                contentResolver.openOutputStream(file.uri)?.use { out ->
+                    if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        throw Exception("compress failed")
+                }
+            } else {
+                // Default: save to DCIM/PhotoEdit via MediaStore
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, "edit_${System.currentTimeMillis()}.png")
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "DCIM/PhotoEdit")
+                }
+                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw Exception("insert returned null")
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        throw Exception("compress failed")
+                }
             }
             binding.editImageView.markSaved()
             Toast.makeText(this, getString(R.string.saved), Toast.LENGTH_SHORT).show()
