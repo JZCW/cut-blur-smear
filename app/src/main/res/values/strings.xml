@@ -53,7 +53,8 @@
     <string name="widget_lock_message">锁定后，点击该组件将不再打开图片，且无法在应用内解锁。若要恢复点击，只能从桌面移除后重新添加。确定锁定吗？</string>
     <string name="widget_lock_confirm">锁定</string>
     <string name="widget_locked">桌面组件已锁定</string>
-    <string name="widget_image_update_failed">已保存到相册，但桌面组件更新失败</string>
+    <string name="widget_image_updated">桌面组件图片已更新</string>
+    <string name="widget_image_update_failed">桌面组件更新失败</string>
 
     <!-- Settings -->
     <string name="settings_section_save">图片保存</string>

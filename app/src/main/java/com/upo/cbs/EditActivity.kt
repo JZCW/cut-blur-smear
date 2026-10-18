@@ -889,6 +889,18 @@ class EditActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
             return
         }
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            try {
+                WidgetImageStore.writeBitmap(this, widgetId, bmp)
+                DesktopImageWidgetProvider.updateWidget(this, widgetId)
+                binding.editImageView.markSaved()
+                Toast.makeText(this, getString(R.string.widget_image_updated), Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, getString(R.string.widget_image_update_failed), Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         try {
             val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
             val customTreeUriString = prefs.getString(SettingsActivity.KEY_SAVE_TREE_URI, null)
@@ -918,16 +930,6 @@ class EditActivity : AppCompatActivity() {
                 contentResolver.openOutputStream(uri)?.use { out ->
                     if (!bmp.compress(Bitmap.CompressFormat.PNG, 100, out))
                         throw Exception("compress failed")
-                }
-            }
-            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                try {
-                    WidgetImageStore.writeBitmap(this, widgetId, bmp)
-                    DesktopImageWidgetProvider.updateWidget(this, widgetId)
-                } catch (_: Exception) {
-                    binding.editImageView.markSaved()
-                    Toast.makeText(this, getString(R.string.widget_image_update_failed), Toast.LENGTH_SHORT).show()
-                    return
                 }
             }
             binding.editImageView.markSaved()
