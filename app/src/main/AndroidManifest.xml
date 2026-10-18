@@ -31,6 +31,23 @@
         <activity android:name=".EditActivity" />
         <activity android:name=".CropActivity" />
         <activity android:name=".SettingsActivity" />
+        <activity
+            android:name=".WidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.CutBlurSmear" />
+
+        <receiver
+            android:name=".DesktopImageWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name"
+            android:permission="android.permission.BIND_APPWIDGET">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/desktop_image_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

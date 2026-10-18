@@ -2,6 +2,7 @@ package com.upo.cbs
 
 import android.content.ContentValues
 import android.content.Intent
+import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -49,6 +50,7 @@ class EditActivity : AppCompatActivity() {
         const val EXTRA_IMAGE_URI = "image_uri"
         const val EXTRA_BITMAP_WIDTH  = "bitmap_width"
         const val EXTRA_BITMAP_HEIGHT = "bitmap_height"
+        const val EXTRA_WIDGET_ID = "widget_id"
         private const val PREFS_NAME = "edit_style_prefs"
         private const val KEY_LAST_PAINT_COLOR = "last_paint_color"
 
@@ -74,6 +76,8 @@ class EditActivity : AppCompatActivity() {
     private var stylePopupWindow: PopupWindow? = null
     private var toolPopupMenu: PopupMenu? = null
     private var customColor: Int? = null
+    private val widgetId: Int
+        get() = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
     private val stylePrefs by lazy { getSharedPreferences(PREFS_NAME, MODE_PRIVATE) }
 
     // Which toolbar button is currently "active" (for tinting)
@@ -193,7 +197,11 @@ class EditActivity : AppCompatActivity() {
             return
         }
 
-        val uri = intent.getParcelableExtra(EXTRA_IMAGE_URI, Uri::class.java) ?: return
+        val uri = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            Uri.fromFile(WidgetImageStore.imageFile(this, widgetId))
+        } else {
+            intent.getParcelableExtra(EXTRA_IMAGE_URI, Uri::class.java) ?: return
+        }
         try {
             contentResolver.openInputStream(uri)?.use { stream ->
                 val bmp = BitmapFactory.decodeStream(stream)
@@ -208,9 +216,30 @@ class EditActivity : AppCompatActivity() {
     // ── Title bar ─────────────────────────────────────────────────────────────
 
     private fun setupTitleBar() {
+        val isWidgetEdit = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID
+        if (isWidgetEdit) binding.tvTitle.setText(R.string.widget_edit_mode_title)
         binding.btnSave.setOnClickListener { saveToGallery() }
         binding.btnShare.setOnClickListener { shareImage() }
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        binding.btnShare.visibility = if (isWidgetEdit) View.GONE else View.VISIBLE
+        binding.btnSettings.visibility = if (isWidgetEdit) View.GONE else View.VISIBLE
+        binding.btnWidgetLock.visibility = if (isWidgetEdit) View.VISIBLE else View.GONE
+        binding.btnWidgetLock.setOnClickListener { confirmWidgetLock() }
+    }
+
+    private fun confirmWidgetLock() {
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID || WidgetImageStore.isLocked(this, widgetId)) return
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.widget_lock_title))
+            .setMessage(getString(R.string.widget_lock_message))
+            .setPositiveButton(getString(R.string.widget_lock_confirm)) { _, _ ->
+                WidgetImageStore.setLocked(this, widgetId, true)
+                DesktopImageWidgetProvider.updateWidget(this, widgetId)
+                binding.btnWidgetLock.visibility = View.GONE
+                Toast.makeText(this, getString(R.string.widget_locked), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(getString(R.string.cancel), null)
+            .show()
     }
 
     private fun confirmLeave() {
@@ -860,6 +889,18 @@ class EditActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
             return
         }
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            try {
+                WidgetImageStore.writeBitmap(this, widgetId, bmp)
+                DesktopImageWidgetProvider.updateWidget(this, widgetId)
+                binding.editImageView.markSaved()
+                Toast.makeText(this, getString(R.string.widget_image_updated), Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, getString(R.string.widget_image_update_failed), Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         try {
             val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
             val customTreeUriString = prefs.getString(SettingsActivity.KEY_SAVE_TREE_URI, null)
