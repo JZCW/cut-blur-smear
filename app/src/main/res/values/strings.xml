@@ -47,6 +47,7 @@
     <string name="widget_name">桌面图片</string>
     <string name="widget_description">在桌面显示一张图片，点击后可编辑</string>
     <string name="widget_image_description">桌面图片</string>
+    <string name="widget_edit_mode_title">贴图编辑器</string>
     <string name="widget_select_image">点按选择图片</string>
     <string name="widget_image_load_failed">无法读取这张图片</string>
     <string name="widget_lock_title">锁定桌面组件</string>

@@ -216,14 +216,14 @@ class EditActivity : AppCompatActivity() {
     // ── Title bar ─────────────────────────────────────────────────────────────
 
     private fun setupTitleBar() {
+        val isWidgetEdit = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID
+        if (isWidgetEdit) binding.tvTitle.setText(R.string.widget_edit_mode_title)
         binding.btnSave.setOnClickListener { saveToGallery() }
         binding.btnShare.setOnClickListener { shareImage() }
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        binding.btnWidgetLock.visibility = if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            View.GONE
-        } else {
-            View.VISIBLE
-        }
+        binding.btnShare.visibility = if (isWidgetEdit) View.GONE else View.VISIBLE
+        binding.btnSettings.visibility = if (isWidgetEdit) View.GONE else View.VISIBLE
+        binding.btnWidgetLock.visibility = if (isWidgetEdit) View.VISIBLE else View.GONE
         binding.btnWidgetLock.setOnClickListener { confirmWidgetLock() }
     }
 
